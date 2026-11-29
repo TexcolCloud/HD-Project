@@ -13,6 +13,7 @@ import {
   errorText,
   isoTime,
   localDate,
+  localDateTime,
   notify,
 } from "../ui";
 import { useLatestQuery } from "../composables/useLatestQuery";
@@ -544,7 +545,13 @@ watch(
         </label>
         <label>
           截止时间
-          <input v-model="dueLocal" type="datetime-local" required />
+          <input
+            v-model="dueLocal"
+            type="datetime-local"
+            :min="localDateTime(new Date(Date.now() + 60_000))"
+            :max="localDateTime(new Date(Date.now() + 90 * 86_400_000))"
+            required
+          />
         </label>
         <p class="form-note">
           学生将收到整改任务，可在鸿蒙端提交说明和图片。截止时间应在未来90天内。
@@ -671,7 +678,13 @@ watch(
           </label>
           <label>
             截止时间
-            <input v-model="dueLocal" type="datetime-local" required />
+            <input
+              v-model="dueLocal"
+              type="datetime-local"
+              :min="localDateTime(new Date(Date.now() + 60_000))"
+              :max="localDateTime(new Date(Date.now() + 90 * 86_400_000))"
+              required
+            />
           </label>
           <p class="form-note">
             调整后任务重新进入待整改，旧反馈和调整原因保留在审计记录中。

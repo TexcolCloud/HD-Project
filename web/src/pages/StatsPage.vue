@@ -108,7 +108,12 @@ onMounted(async () => {
       </label>
       <label>
         开始日期
-        <input v-model="filters.startDate" type="date" required />
+        <input
+          v-model="filters.startDate"
+          type="date"
+          :max="filters.endDate || localDate()"
+          required
+        />
       </label>
       <label>
         结束日期
@@ -116,6 +121,7 @@ onMounted(async () => {
           v-model="filters.endDate"
           type="date"
           :min="filters.startDate"
+          :max="localDate()"
           required
         />
       </label>

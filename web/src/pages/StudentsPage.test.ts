@@ -91,7 +91,7 @@ it("入住历史读取期间不将未知状态当成未入住，成功后才显�
   expect(checkIn()).toBeDefined();
 });
 
-it("学生联系电话限长11位，提交时再次校验号段", async () => {
+it("学生联系电话保留原输入并在提交前提示错误原因", async () => {
   vi.stubGlobal("window", {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
@@ -110,16 +110,21 @@ it("学生联系电话限长11位，提交时再次校验号段", async () => {
   await nextTick();
   const dialog = find(root, (candidate) => candidate.tag === "dialog")!;
   const phone = find(dialog, (candidate) => candidate.props.type === "tel")!;
-  expect(phone.props.maxlength).toBe("11");
   const target = { value: "12a34567890199" };
   (phone.props.onInput as (e: unknown) => void)({ target });
-  expect(target.value).toBe("12345678901");
+  await nextTick();
+  expect(target.value).toBe("12a34567890199");
+  expect(text(dialog)).toContain("手机号仅支持输入纯数字");
+  target.value = "12345678901";
+  (phone.props.onInput as (e: unknown) => void)({ target });
+  await nextTick();
+  expect(text(dialog)).toContain("手机号格式有误，须以13–19开头");
   const form = find(dialog, (candidate) => candidate.tag === "form")!;
   (form.props.onSubmit as (event: { preventDefault: () => void }) => void)({
     preventDefault() {},
   });
   await nextTick();
-  expect(text(dialog)).toContain("请输入11位手机号");
+  expect(text(dialog)).toContain("手机号格式有误，须以13–19开头");
   expect(api.post).not.toHaveBeenCalled();
 });
 
@@ -141,7 +146,18 @@ it.each([
           items:
             url === "/students"
               ? [{ id: "s", roomId: "r", name: "测试", status: "ACTIVE" }]
-              : [],
+              : url === "/rooms"
+                ? [
+                    {
+                      id: "room-2",
+                      roomNo: "203",
+                      buildingName: "B栋",
+                      enabled: true,
+                      occupiedCount: 1,
+                      capacity: 4,
+                    },
+                  ]
+                : [],
           total: 1,
         },
   );
@@ -166,6 +182,13 @@ it.each([
     expect(btn("确认" + label)?.props.disabled).toBe(false),
   );
   const dialog = find(root, (n) => n.tag === "dialog")!;
+  if (path === "transfer") {
+    const lookup = find(dialog, (n) => n.props.role === "combobox")!;
+    (lookup.props.onFocus as () => void)();
+    const option = () => find(dialog, (n) => n.props.role === "option");
+    await vi.waitFor(() => expect(option()).toBeDefined());
+    (option()!.props.onClick as () => void)();
+  }
   (
     find(dialog, (n) => n.tag === "textarea")!.props["onUpdate:modelValue"] as (
       v: string,
@@ -179,7 +202,11 @@ it.each([
   await vi.waitFor(() =>
     expect(api.post).toHaveBeenCalledWith(
       "/residences/current/" + path,
-      expect.objectContaining({ expectedVersion: 7, reason: "学生申请" }),
+      expect.objectContaining({
+        expectedVersion: 7,
+        reason: "学生申请",
+        ...(path === "transfer" ? { targetRoomId: "room-2" } : {}),
+      }),
     ),
   );
 });

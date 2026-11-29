@@ -6,7 +6,7 @@ import { palette } from '../../components/Palette';
 import { FormInput } from '../../components/FormInput';
 import { SecureImage } from '../../components/SecureImage';
 import { Api, UploadedPhoto } from "../../services/Api";
-import { beijingParts, today, dateText } from '../../services/Labels';
+import { beijingParts, daysAgo, today, dateText } from '../../services/Labels';
 import { PhotoAttachments } from '../photos/PhotoAttachments';
 import { PhotoDraftController } from '../photos/PhotoDraftController';
 
@@ -46,7 +46,7 @@ export struct ServiceCenterWorkspace {
       Checkbox().enabled(!this.state.busy).select(this.state.unreadOnly).selectedColor(palette(this.night).accent).onChange((value: boolean) => this.showUnread(value))
       Text('只看未读').fontSize(14).fontColor(palette(this.night).ink).layoutWeight(1).constraintSize({ minHeight: 48 }).onClick(() => this.showUnread(!this.state.unreadOnly))
     }.width('100%')
-    Button('本页未读标为已读', {type: ButtonType.Normal}).height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).soft)
+    Button('本页未读标为已读', {type: ButtonType.Normal}).width('100%').height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).soft).margin({bottom: 8})
       .enabled(!this.state.busy && !this.state.loading && this.state.messages.some((item: ServiceMessage): boolean => !item.readAt)).onClick(() => this.controller.readPage())
     Text('服务消息会保留在收件箱。应用关闭时的新消息，请重新打开后查看。').fontSize(14).lineHeight(22).fontColor(palette(this.night).muted).margin({bottom: 16})
     if (!this.state.messages.length && !this.state.loading) { Text('暂时没有服务消息').fontColor(palette(this.night).muted).padding(20) }
@@ -56,16 +56,16 @@ export struct ServiceCenterWorkspace {
         Text(message.body).fontSize(14).lineHeight(23).fontColor(palette(this.night).muted).width('100%')
         Text(dateText(message.createdAt)).fontSize(14).fontColor(palette(this.night).muted).width('100%')
         Row({space: 12}) {
-          Button('查看事项').height(48).fontSize(14).backgroundColor(Color.Transparent).fontColor(palette(this.night).accent).enabled(!this.state.busy).onClick(() => this.controller.openMessage(message))
-          if (!message.readAt) { Button('标为已读').height(48).fontSize(14).backgroundColor(Color.Transparent).fontColor(palette(this.night).muted).enabled(!this.state.busy).onClick(() => this.controller.readMessage(message)) }
+          Button('查看事项').layoutWeight(1).height(48).fontSize(14).backgroundColor(Color.Transparent).fontColor(palette(this.night).accent).enabled(!this.state.busy).onClick(() => this.controller.openMessage(message))
+          if (!message.readAt) { Button('标为已读').layoutWeight(1).height(48).fontSize(14).backgroundColor(Color.Transparent).fontColor(palette(this.night).muted).enabled(!this.state.busy).onClick(() => this.controller.readMessage(message)) }
         }
       }.width('100%').padding({top: 16, bottom: 16}).border({width: {bottom: 1}, color: palette(this.night).line})
     }, (message: ServiceMessage) => message.id + ':' + message.version)
     Row({space: 12}) {
-      Button('上一页', {type: ButtonType.Normal}).height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).enabled(this.state.messagePage > 1 && !this.state.loading && !this.state.busy).onClick(() => { this.state.messagePage--; this.host.scrollTop?.(); this.controller.loadMessages(); })
+      Button('上一页', {type: ButtonType.Normal}).layoutWeight(1).height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).enabled(this.state.messagePage > 1 && !this.state.loading && !this.state.busy).onClick(() => { this.state.messagePage--; this.host.scrollTop?.(); this.controller.loadMessages(); })
       Text(String(this.state.messagePage)).fontColor(palette(this.night).muted)
-      Button('下一页', {type: ButtonType.Normal}).height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).enabled(this.state.messagePage * 10 < this.state.messageTotal && !this.state.loading && !this.state.busy).onClick(() => { this.state.messagePage++; this.host.scrollTop?.(); this.controller.loadMessages(); })
-    }.height(48).width('100%').justifyContent(FlexAlign.SpaceBetween)
+      Button('下一页', {type: ButtonType.Normal}).layoutWeight(1).height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).enabled(this.state.messagePage * 10 < this.state.messageTotal && !this.state.loading && !this.state.busy).onClick(() => { this.state.messagePage++; this.host.scrollTop?.(); this.controller.loadMessages(); })
+    }.height(48).width('100%').margin({top: 12})
   }
   @Builder
   private List() {
@@ -75,14 +75,14 @@ export struct ServiceCenterWorkspace {
         Text(item.buildingName + ' ' + item.roomNo + ' · ' + this.status(item)).fontSize(18).fontColor(palette(this.night).ink).width('100%')
         Text(item.issueNote).fontSize(14).lineHeight(24).fontColor(palette(this.night).muted).width('100%')
         Text('责任学生：' + item.responsibleName + '\n截止：' + dateText(item.dueAt)).fontSize(14).lineHeight(22).fontColor(palette(this.night).muted).width('100%')
-        Button('查看整改 →').height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).onClick(() => { this.controller.openRemediation(item.id); })
+        Button('查看整改 →').width('100%').height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).onClick(() => { this.controller.openRemediation(item.id); })
       }.width('100%').padding({top: 16, bottom: 16}).border({width: {bottom: 1}, color: palette(this.night).line})
     }, (item: Remediation) => item.id + ':' + item.version)
     Row({space: 12}) {
-      Button('上一页', {type: ButtonType.Normal}).height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).enabled(this.state.remediationPage > 1 && !this.state.loading).onClick(() => { this.state.remediationPage--; this.host.scrollTop?.(); this.controller.loadRemediations(); })
+      Button('上一页', {type: ButtonType.Normal}).layoutWeight(1).height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).enabled(this.state.remediationPage > 1 && !this.state.loading).onClick(() => { this.state.remediationPage--; this.host.scrollTop?.(); this.controller.loadRemediations(); })
       Text(String(this.state.remediationPage)).fontColor(palette(this.night).muted)
-      Button('下一页', {type: ButtonType.Normal}).height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).enabled(this.state.remediationPage * 10 < this.state.remediationTotal && !this.state.loading).onClick(() => { this.state.remediationPage++; this.host.scrollTop?.(); this.controller.loadRemediations(); })
-    }.height(48).width('100%').justifyContent(FlexAlign.SpaceBetween)
+      Button('下一页', {type: ButtonType.Normal}).layoutWeight(1).height(48).borderRadius(4).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).enabled(this.state.remediationPage * 10 < this.state.remediationTotal && !this.state.loading).onClick(() => { this.state.remediationPage++; this.host.scrollTop?.(); this.controller.loadRemediations(); })
+    }.height(48).width('100%').margin({top: 12})
   }
   @Builder
   private Create() {
@@ -93,7 +93,7 @@ export struct ServiceCenterWorkspace {
       .width('100%').height(48).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).optionBgColor(palette(this.night).surface).optionFontColor(palette(this.night).ink).onSelect((index: number) => this.state.responsibleStudentId = this.state.students[index].id).margin({bottom: 16})
     TimePresets({labels: ['明天 18:00','2天后 18:00','3天后 18:00'], night: this.night, disabled: this.state.busy,
       onChoose: (index: number) => { this.state.dueDay = beijingParts(new Date(Date.now() + (index + 1) * 86400000).toISOString()).day; this.state.dueClock = '18:00'; }})
-    DateTimeField({label: '截止日期', minDay: today(), inputId: 'remediation-due-date', disabled: this.state.busy, value: this.state.dueDay, night: this.night, onChange: (value: string) => this.state.dueDay = value})
+    DateTimeField({label: '截止日期', minDay: today(), maxDay: daysAgo(-90), inputId: 'remediation-due-date', disabled: this.state.busy, value: this.state.dueDay, night: this.night, onChange: (value: string) => this.state.dueDay = value})
     DateTimeField({label: '截止时间', clock: true, inputId: 'remediation-due-time', disabled: this.state.busy, value: this.state.dueClock, night: this.night, onChange: (value: string) => this.state.dueClock = value})
     if (this.page === 'remediation-assignment') { FormInput({label: '调整原因', value: this.state.assignmentReason, multiline: true, night: this.night, onChange: (value: string) => this.state.assignmentReason = value}) }
     Button(this.page === 'remediation-assignment' ? '保存责任与期限' : '发送整改任务', {type: ButtonType.Normal}).id('remediation-create-submit').height(48).width('100%').backgroundColor(palette(this.night).ink).fontColor(palette(this.night).onPrimary).borderRadius(4)
@@ -115,23 +115,23 @@ export struct ServiceCenterWorkspace {
       }
       if (this.manager && this.state.selected.status === 'SUBMITTED') {
         Text('先录入关联原检查的合格复查，再确认验收。').fontSize(14).lineHeight(22).fontColor(palette(this.night).muted).margin({bottom: 12})
-        Button('＋ 去录入合格复查', {type: ButtonType.Normal}).height(48).fontSize(16).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).soft)
+        Button('＋ 去录入合格复查', {type: ButtonType.Normal}).width('100%').height(48).fontSize(16).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).soft)
           .borderRadius(4).enabled(!this.state.busy).onClick(() => this.controller.beginRecheck(this.onRecheck))
-        Button('刷新可关联复查').enabled(!this.state.busy).height(48).backgroundColor(Color.Transparent).fontColor(palette(this.night).accent).onClick(() => this.controller.loadRechecks())
+        Button('刷新可关联复查').width('100%').enabled(!this.state.busy).height(48).backgroundColor(Color.Transparent).fontColor(palette(this.night).accent).onClick(() => this.controller.loadRechecks())
         Select(this.state.rechecks.map((h: Hygiene): SelectOption => ({value: this.recheckLabel(h)})))
           .selected(this.state.rechecks.findIndex((h: Hygiene): boolean => h.id === this.state.recheckId))
           .value(this.recheckLabel(this.state.rechecks.find((h: Hygiene): boolean => h.id === this.state.recheckId)))
           .width('100%').height(48).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).optionBgColor(palette(this.night).surface).optionFontColor(palette(this.night).ink).onSelect((index: number) => this.state.recheckId = this.state.rechecks[index].id).margin({bottom: 16})
         FormInput({label: '验收意见', value: this.state.reviewNote, multiline: true, night: this.night, onChange: (value: string) => this.state.reviewNote = value})
         Button('确认验收通过', {type: ButtonType.Normal}).id('remediation-review-approve').height(48).width('100%').backgroundColor(palette(this.night).ink).fontColor(palette(this.night).onPrimary).borderRadius(4).enabled(!this.state.busy && !!this.state.recheckId).onClick(() => this.controller.review(true))
-        Button('退回继续整改').height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.state.busy).onClick(() => this.controller.review(false))
+        Button('退回继续整改').width('100%').height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.state.busy).onClick(() => this.controller.review(false))
       }
       if (this.manager && ['OPEN', 'SUBMITTED'].includes(this.state.selected.status)) {
-        Button('调整责任与期限').height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.state.busy).onClick(() => this.controller.editAssignment())
+        Button('调整责任与期限').width('100%').height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.state.busy).onClick(() => this.controller.editAssignment())
         FormInput({label: '取消原因（仅确需终止时填写）', value: this.state.cancelReason, multiline: true, night: this.night, onChange: (value: string) => this.state.cancelReason = value})
-        Button('取消整改任务并留痕').height(48).fontColor(palette(this.night).danger).backgroundColor(Color.Transparent).enabled(!this.state.busy && !!this.state.cancelReason.trim()).onClick(() => this.controller.cancel())
+        Button('取消整改任务并留痕').width('100%').height(48).fontColor(palette(this.night).danger).backgroundColor(Color.Transparent).enabled(!this.state.busy && !!this.state.cancelReason.trim()).onClick(() => this.controller.cancel())
       }
-      Button('返回整改列表').height(48).fontColor(palette(this.night).muted).backgroundColor(Color.Transparent).onClick(() => this.host.navigate('remediations'))
+      Button('返回整改列表').width('100%').height(48).fontColor(palette(this.night).muted).backgroundColor(Color.Transparent).onClick(() => this.host.navigate('remediations'))
     }
   }
   build() {

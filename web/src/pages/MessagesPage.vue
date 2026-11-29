@@ -179,17 +179,19 @@ onScopeDispose(() => {
             </td>
             <td>{{ dateTime(message.createdAt) }}</td>
             <td>
-              <button class="text-link" @click="detail(message)">
-                查看消息
-              </button>
-              <RouterLink
-                v-if="messageDestination(message)"
-                class="text-link"
-                :to="messageDestination(message)!"
-                @click="read(message)"
-              >
-                查看相关记录
-              </RouterLink>
+              <div class="cell-actions">
+                <button class="text-link" @click="detail(message)">
+                  查看消息
+                </button>
+                <RouterLink
+                  v-if="messageDestination(message)"
+                  class="text-link"
+                  :to="messageDestination(message)!"
+                  @click="read(message)"
+                >
+                  查看相关记录
+                </RouterLink>
+              </div>
             </td>
           </tr>
           <tr v-if="!items.length">

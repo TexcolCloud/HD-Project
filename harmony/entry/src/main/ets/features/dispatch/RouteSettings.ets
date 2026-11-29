@@ -2,7 +2,7 @@ import { DateTimeField, TimePresets } from '../../components/DateTimeFields';
 import { Building, DispatchManager, DispatchSettingsRequest } from '../../models/ApiModels';
 import { FormInput } from '../../components/FormInput';
 import { palette } from '../../components/Palette';
-import { availabilityTimestamp, beijingParts, today, dateText } from '../../services/Labels';
+import { daysAgo, availabilityTimestamp, beijingParts, today, dateText } from '../../services/Labels';
 
 @Component
 export struct RouteSettings {
@@ -80,7 +80,7 @@ export struct RouteSettings {
           this.availableDay = local.day;
           this.availableClock = index === 0 ? local.clock : index === 1 ? '18:00' : '22:00';
         }})
-        DateTimeField({label: '可用截止日期（北京时间）', minDay: today(), value: this.availableDay, disabled: this.busy, inputId: 'route-available-date', night: this.night,
+        DateTimeField({label: '可用截止日期（北京时间）', minDay: today(), maxDay: daysAgo(-7), value: this.availableDay, disabled: this.busy, inputId: 'route-available-date', night: this.night,
           onChange: (value: string) => this.availableDay = value})
         DateTimeField({label: '可用截止时间', value: this.availableClock, disabled: this.busy, clock: true, inputId: 'route-available-time', night: this.night,
           onChange: (value: string) => this.availableClock = value})
@@ -90,7 +90,7 @@ export struct RouteSettings {
       }
       if (this.manager && this.manager.version !== this.expectedVersion) {
         Text('设置已在其他终端更新。可保留当前填写，或载入最新状态后再修改。').fontSize(14).lineHeight(22).fontColor(palette(this.night).accent).width('100%')
-        Button('载入最新设置', {type: ButtonType.Normal}).height(48).fontSize(14).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).borderRadius(4).onClick(() => this.reset())
+        Button('载入最新设置', {type: ButtonType.Normal}).width('100%').height(48).fontSize(14).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface).border({width: 1, color: palette(this.night).outline}).borderRadius(4).onClick(() => this.reset())
       }
       if (this.error) { Text(this.error).fontSize(14).fontColor(palette(this.night).danger).width('100%') }
       Button(this.busy ? '正在保存…' : '保存接单设置', {type: ButtonType.Normal}).id('route-settings-save').width('100%').height(50).fontSize(16)

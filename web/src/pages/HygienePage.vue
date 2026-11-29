@@ -11,6 +11,7 @@ import {
   errorText,
   notify,
   localDate,
+  localDateTime,
   dateTime,
   isoTime,
   statusNames,
@@ -570,11 +571,20 @@ watch(
       </label>
       <label>
         开始日期
-        <input v-model="filters.startDate" type="date" />
+        <input
+          v-model="filters.startDate"
+          type="date"
+          :max="filters.endDate || localDate()"
+        />
       </label>
       <label>
         结束日期
-        <input v-model="filters.endDate" type="date" :min="filters.startDate" />
+        <input
+          v-model="filters.endDate"
+          type="date"
+          :min="filters.startDate"
+          :max="localDate()"
+        />
       </label>
       <button class="btn primary" :disabled="busy">查询</button>
       <button
@@ -700,6 +710,11 @@ watch(
               v-model="form.inspectionDate"
               type="date"
               required
+              :min="
+                mode === 'correction'
+                  ? undefined
+                  : localDate(new Date(Date.now() - 90 * 86_400_000))
+              "
               :max="localDate()"
             />
           </label>
@@ -718,6 +733,12 @@ watch(
           <input
             v-model="inspectedLocal"
             type="datetime-local"
+            :min="form.inspectionDate && form.inspectionDate + 'T00:00'"
+            :max="
+              form.inspectionDate && form.inspectionDate < localDate()
+                ? form.inspectionDate + 'T23:59'
+                : localDateTime()
+            "
             :required="
               mode !== 'correction' && form.inspectionDate < localDate()
             "
@@ -845,7 +866,13 @@ watch(
               </label>
               <label>
                 整改截止时间 *
-                <input v-model="dueLocal" type="datetime-local" required />
+                <input
+                  v-model="dueLocal"
+                  type="datetime-local"
+                  :min="localDateTime(new Date(Date.now() + 60_000))"
+                  :max="localDateTime(new Date(Date.now() + 90 * 86_400_000))"
+                  required
+                />
               </label>
               <div class="button-row">
                 <button

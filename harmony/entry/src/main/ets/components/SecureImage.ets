@@ -44,7 +44,7 @@ export struct SecureImage {
         Button('关闭').height(48).fontSize(16).fontColor(palette(this.night).ink)
           .backgroundColor(Color.Transparent).onClick(() => this.expanded = false)
       }.width('100%')
-      if (this.previewFailed) { Button('高清图加载失败，点击重试').height(48).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).soft).onClick(() => this.loadPreview()) }
+      if (this.previewFailed) { Button('高清图加载失败，点击重试').width('100%').height(48).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).soft).onClick(() => this.loadPreview()) }
       if (this.pixels) { Image(this.full || this.pixels).objectFit(ImageFit.Contain).width('100%').layoutWeight(1) }
     }.width('100%').height('100%').padding(20).backgroundColor(palette(this.night).surface)
   }

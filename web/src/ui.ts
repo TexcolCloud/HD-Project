@@ -70,6 +70,15 @@ export function localDate(value = new Date()) {
     day: "2-digit",
   }).format(value);
 }
+export function localDateTime(value = new Date()) {
+  const clock = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Shanghai",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(value);
+  return `${localDate(value)}T${clock}`;
+}
 export function isoTime(local: string) {
   return local ? new Date(`${local}+08:00`).toISOString() : undefined;
 }

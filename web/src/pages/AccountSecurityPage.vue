@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ApiError, get, post } from "../api/client";
 import type { Model, User } from "../api/types";
-import { filterPhoneInput, isMobilePhone, mobilePhoneError } from "../phone";
+import { isMobilePhone, phoneErrorMessage, phoneInputError } from "../phone";
 import { clearLocalSession, session } from "../session";
 import { errorText, notify } from "../ui";
 
@@ -53,8 +53,9 @@ const purpose = computed<Model<"PhoneChallengeRequest">["purpose"]>(() =>
         : "BIND",
 );
 
-watch(phone, () => {
-  next.image = next.id = next.code = phoneError.value = "";
+watch(phone, (value) => {
+  next.image = next.id = next.code = "";
+  phoneError.value = phoneInputError(value);
 });
 watch(
   currentPassword,
@@ -127,7 +128,10 @@ function sendCode(forOld = false) {
     }
     const toNewPhone = !forOld && needsPhone.value;
     if (toNewPhone && !isMobilePhone(phone.value)) {
-      phoneError.value = mobilePhoneError;
+      phoneError.value = phoneErrorMessage(
+        phone.value,
+        mode.value === "change" ? "请输入新手机号" : "请输入手机号",
+      );
       return;
     }
     const challenge = forOld ? old : next;
@@ -152,14 +156,25 @@ function sendCode(forOld = false) {
   });
 }
 
+function newPasswordError() {
+  if (!newPassword.value) return "请输入新密码";
+  if (newPassword.value.length < 10) return "新密码至少需要10位";
+  if (!confirmation.value) return "请确认新密码";
+  return newPassword.value === confirmation.value
+    ? ""
+    : "两次输入的新密码不一致";
+}
+
 function submit() {
   return act(async () => {
     const selected = mode.value;
     if (selected === "password") {
-      if (newPassword.value !== confirmation.value) {
-        error.value = "两次输入的新密码不一致";
+      if (!currentPassword.value) {
+        error.value = "请输入当前密码";
         return;
       }
+      error.value = newPasswordError();
+      if (error.value) return;
       await post("/auth/change-password", {
         oldPassword: currentPassword.value,
         newPassword: newPassword.value,
@@ -170,22 +185,30 @@ function submit() {
       await router.replace("/login");
       return;
     }
-    if (
-      !selected ||
-      !next.id ||
-      !next.code.trim() ||
-      (needsOld.value && (!old.id || !old.code.trim()))
-    ) {
-      error.value = "请获取并填写验证码";
+    if (!selected) return;
+    if (needsPhone.value && !isMobilePhone(phone.value)) {
+      phoneError.value = phoneErrorMessage(
+        phone.value,
+        selected === "change" ? "请输入新手机号" : "请输入手机号",
+      );
+      return;
+    }
+    if (!next.id || !next.code.trim()) {
+      error.value =
+        selected === "change"
+          ? "请获取并填写新手机号验证码"
+          : "请获取并填写验证码";
+      return;
+    }
+    if (needsOld.value && (!old.id || !old.code.trim())) {
+      error.value = "请获取并填写原手机号验证码";
       return;
     }
     const code = { challengeId: next.id, code: next.code.trim() };
     let result: Model<"AccountSecurityResult">;
     if (selected === "activate") {
-      if (newPassword.value !== confirmation.value) {
-        error.value = "两次输入的新密码不一致";
-        return;
-      }
+      error.value = newPasswordError();
+      if (error.value) return;
       result = await post("/auth/activate", {
         ...code,
         newPassword: newPassword.value,
@@ -329,6 +352,7 @@ async function acknowledge() {
           当前密码 *
           <input
             v-model="currentPassword"
+            @invalid="error = '请输入当前密码'"
             type="password"
             required
             autocomplete="current-password"
@@ -341,13 +365,11 @@ async function acknowledge() {
           <input
             v-model="phone"
             type="tel"
-            maxlength="11"
             inputmode="numeric"
             autocomplete="tel"
             :disabled="busy"
             :aria-invalid="!!phoneError"
             :aria-describedby="phoneError ? 'account-phone-error' : undefined"
-            @input="phone = filterPhoneInput($event)"
           />
           <small
             v-if="phoneError"
@@ -420,6 +442,7 @@ async function acknowledge() {
             旧号验证码
             <input
               v-model="old.code"
+              @invalid="error = '请输入原手机号验证码'"
               required
               inputmode="numeric"
               maxlength="6"
@@ -433,6 +456,7 @@ async function acknowledge() {
             新密码 *
             <input
               v-model="newPassword"
+              @invalid="error = '请输入至少10位的新密码'"
               required
               type="password"
               minlength="10"
@@ -446,6 +470,7 @@ async function acknowledge() {
             确认新密码 *
             <input
               v-model="confirmation"
+              @invalid="error = '请确认新密码'"
               required
               type="password"
               minlength="10"

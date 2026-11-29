@@ -21,7 +21,7 @@ import {
 } from "../photos/PhotoDraftController";
 import { WorkspaceHost } from "../WorkspaceHost";
 import { ReadScope } from "../ReadScope";
-import { isMobileNumber } from "../../services/Labels";
+import { mobilePhoneError } from "../../services/Labels";
 
 interface RepairDraft {
   repairTitle: string;
@@ -270,19 +270,22 @@ export class RepairController {
       this.host.setError("请重试或移除上传失败的图片后再提交");
       return;
     }
-    if (
-      this.state.repairTitle.trim().length < 4 ||
-      this.state.repairDescription.trim().length < 4
-    ) {
-      this.host.setError("标题和故障描述请至少填写4个字");
+    if (this.state.repairTitle.trim().length < 4) {
+      this.host.setError("报修标题请至少填写4个字");
       return;
     }
-    if (this.state.phoneError || !isMobileNumber(this.state.contactPhone)) {
-      this.state.phoneError = "请输入11位手机号";
+    if (this.state.repairDescription.trim().length < 4) {
+      this.host.setError("故障描述请至少填写4个字");
       return;
     }
     if (!this.state.contactName.trim()) {
-      this.host.setError("请填写联系人");
+      this.host.setError("请填写联系人姓名");
+      return;
+    }
+    const phoneErr = mobilePhoneError(this.state.contactPhone, "请输入联系电话");
+    if (phoneErr) {
+      this.state.phoneError = phoneErr;
+      this.host.setError(phoneErr);
       return;
     }
     if (

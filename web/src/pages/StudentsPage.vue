@@ -3,13 +3,18 @@ import { clearTransientQuery } from "../composables/transientQuery";
 import { ref, reactive, onMounted, watch } from "vue";
 import { get, post, patch } from "../api/client";
 import type { Model, Student, Residence } from "../api/types";
-import { notify, errorText, dateTime, isoTime } from "../ui";
+import { notify, errorText, dateTime, isoTime, localDateTime } from "../ui";
 import Drawer from "../components/Drawer.vue";
 import Pagination from "../components/Pagination.vue";
 import LookupSelect from "../components/LookupSelect.vue";
 import Icon from "../components/Icon.vue";
 import { useLatestQuery } from "../composables/useLatestQuery";
-import { filterPhoneInput, isMobilePhone, mobilePhoneError } from "../phone";
+import {
+  isMobilePhone,
+  phoneErrorMessage,
+  phoneInputError,
+  phoneInputValue,
+} from "../phone";
 import { useRoute, useRouter } from "vue-router";
 const route = useRoute(),
   router = useRouter();
@@ -156,13 +161,33 @@ function residenceAction(
 }
 async function save(event?: SubmitEvent) {
   if (saving.value) return;
+  formError.value = "";
   if (modal.value === "student") {
     const phone = studentForm.phone.trim();
     if (phone !== selected.value?.phone && !isMobilePhone(phone)) {
-      phoneError.value = mobilePhoneError;
+      phoneError.value = phoneErrorMessage(phone, "请输入学生联系电话");
+      return;
+    }
+    if (!studentForm.studentNo || !studentForm.name || !studentForm.college) {
+      formError.value = !studentForm.studentNo
+        ? "请输入学生学号"
+        : !studentForm.name
+          ? "请输入学生姓名"
+          : "请输入学生学院";
       return;
     }
     studentForm.phone = phone;
+  } else if (
+    modal.value === "checkin" &&
+    (!residenceForm.studentId || !residenceForm.roomId)
+  ) {
+    formError.value = !residenceForm.studentId
+      ? "请选择入住学生"
+      : "请选择入住房间";
+    return;
+  } else if (modal.value === "transfer" && !residenceForm.targetRoomId) {
+    formError.value = "请选择调入房间";
+    return;
   }
   saving.value = true;
   formError.value = "";
@@ -402,20 +427,31 @@ watch(
           <input
             v-model.trim="studentForm.studentNo"
             required
-            maxlength="40"
+            maxlength="32"
+            @invalid="formError = '请输入学生学号'"
             :readonly="!!selected"
           />
         </label>
         <label>
           姓名 *
-          <input v-model.trim="studentForm.name" required maxlength="50" />
+          <input
+            v-model.trim="studentForm.name"
+            required
+            maxlength="50"
+            @invalid="formError = '请输入学生姓名'"
+          />
         </label>
         <p v-if="!selected" class="form-note">
           新账号凭据由学校维护人员核验身份后单独发放，学生首次登录需设置自己的密码。
         </p>
         <label>
           学院 *
-          <input v-model.trim="studentForm.college" required maxlength="100" />
+          <input
+            v-model.trim="studentForm.college"
+            required
+            maxlength="100"
+            @invalid="formError = '请输入学生学院'"
+          />
         </label>
         <label>
           专业
@@ -438,16 +474,15 @@ watch(
         <label>
           联系电话 *
           <input
-            v-model.trim="studentForm.phone"
+            v-model="studentForm.phone"
             type="tel"
-            maxlength="11"
             inputmode="numeric"
             aria-required="true"
             :aria-invalid="!!phoneError"
             aria-describedby="student-phone-note"
             @input="
-              studentForm.phone = filterPhoneInput($event);
-              phoneError = '';
+              studentForm.phone = phoneInputValue($event);
+              phoneError = phoneInputError(studentForm.phone);
             "
           />
           <small
@@ -571,7 +606,11 @@ watch(
           />
           <label>
             实际入住时间
-            <input v-model="residenceForm.checkedInAt" type="datetime-local" />
+            <input
+              v-model="residenceForm.checkedInAt"
+              type="datetime-local"
+              :max="localDateTime()"
+            />
             <small>留空使用办理时间，按北京时间保存。</small>
           </label>
         </template>

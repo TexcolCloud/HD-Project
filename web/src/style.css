@@ -508,6 +508,7 @@ td small {
 .cell-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 14px;
 }
 .status:is(.SUBMITTED, .PENDING_CONFIRMATION)::before {
@@ -1366,6 +1367,11 @@ dialog::backdrop {
 }
 .login-form .theme-switch {
   margin-bottom: 16px;
+}
+.login-form .theme-switch button {
+  flex: 1;
+  justify-content: center;
+  font-size: var(--type-body);
 }
 .login-form .btn.primary:has(svg) {
   justify-content: space-between;

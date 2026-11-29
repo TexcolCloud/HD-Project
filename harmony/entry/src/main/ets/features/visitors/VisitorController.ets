@@ -13,7 +13,7 @@ import {
   Building,
   BuildingPage,
 } from "../../models/ApiModels";
-import { isMobileNumber } from "../../services/Labels";
+import { mobilePhoneError } from "../../services/Labels";
 import { WorkspaceHost } from "../WorkspaceHost";
 import { ReadScope } from "../ReadScope";
 interface EmptyRequest {}
@@ -260,16 +260,22 @@ export class VisitorController {
       state = this.state;
     if (this.state.busy) return;
     this.host.setError("");
-    if (this.state.phoneError || !isMobileNumber(this.state.visitorPhone)) {
-      this.state.phoneError = "请输入11位手机号";
+    if (!this.state.visitorName.trim()) {
+      this.host.setError("请输入访客姓名");
       return;
     }
-    if (
-      !this.state.visitorName.trim() ||
-      !this.state.visitedStudentId || (this.state.draftRestored && !this.state.target) ||
-      !this.state.visitorPurpose.trim()
-    ) {
-      this.host.setError("请填写访客姓名、有效电话、被访学生和来访事由");
+    const phoneErr = mobilePhoneError(this.state.visitorPhone, "请输入访客联系电话");
+    if (phoneErr) {
+      this.state.phoneError = phoneErr;
+      this.host.setError(phoneErr);
+      return;
+    }
+    if (!this.state.visitedStudentId || (this.state.draftRestored && !this.state.target)) {
+      this.host.setError("请选择被访学生与宿舍");
+      return;
+    }
+    if (!this.state.visitorPurpose.trim()) {
+      this.host.setError("请填写来访事由");
       return;
     }
     const request: VisitorRequest = {

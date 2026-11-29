@@ -10,7 +10,7 @@ import {
 } from "../../api/dispatch";
 import { session } from "../../session";
 import { datetimeInput } from "../../composables/dispatchPlan";
-import { dateTime, errorText, isoTime, notify } from "../../ui";
+import { dateTime, errorText, isoTime, localDateTime, notify } from "../../ui";
 
 const askConfirm = useConfirm();
 
@@ -279,6 +279,12 @@ async function handoff() {
             :value="form.windowStart"
             @input="changeWindowStart"
             type="datetime-local"
+            :min="
+              props.repair.windowStart &&
+              datetimeInput(props.repair.windowStart) < localDateTime()
+                ? datetimeInput(props.repair.windowStart)
+                : localDateTime()
+            "
             :required="!!form.windowEnd || form.windowConfirmed"
             :disabled="busy"
           />

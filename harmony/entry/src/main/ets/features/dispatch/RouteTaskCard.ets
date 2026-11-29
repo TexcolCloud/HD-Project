@@ -65,7 +65,7 @@ export struct RouteTaskCard {
             .layoutWeight(1).height(48).fontSize(14).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).soft).borderRadius(4)
             .enabled(!this.busy).onClick(() => { if (this.task) this.onOpen(this.task); })
           if (['EN_ROUTE', 'ON_SITE'].includes(this.task.state)) {
-            Button('标记受阻').height(48).fontSize(14).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent)
+            Button('标记受阻').layoutWeight(1).height(48).fontSize(14).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent)
               .enabled(!this.busy && this.actionsEnabled).onClick(() => { if (this.task) this.onAction(this.task, 'block'); })
           }
         }.width('100%')

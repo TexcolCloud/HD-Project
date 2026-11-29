@@ -1,5 +1,6 @@
 import { LengthMetrics } from '@kit.ArkUI';
 import { palette } from './Palette';
+import { serviceLabel } from './ServiceParts';
 import { beijingClock, today } from '../services/Labels';
 
 @Component
@@ -8,6 +9,7 @@ export struct DateTimeField {
   inputId: string = '';
   @Prop minDay: string = '';
   @Prop maxDay: string = '';
+  @Prop contextKey: string = '';
   clock: boolean = false;
   @Prop value: string = '';
   @Prop night: boolean = false;
@@ -22,6 +24,7 @@ export struct DateTimeField {
   }
   private pick(): void {
     const original = this.value;
+    const contextKey = this.contextKey;
     if (this.clock) {
       const time = original || beijingClock();
       const selected = new Date();
@@ -29,7 +32,7 @@ export struct DateTimeField {
       this.getUIContext().showTimePickerDialog({
         selected: selected, useMilitaryTime: true,
         onAccept: (result: TimePickerResult): void => {
-          if (this.live && !this.disabled && this.value === original)
+          if (this.live && !this.disabled && this.value === original && this.contextKey === contextKey)
             this.onChange(String(result.hour).padStart(2, '0') + ':' + String(result.minute).padStart(2, '0'));
         }
       });
@@ -41,18 +44,27 @@ export struct DateTimeField {
         start: this.minDay ? this.pickerDate(this.minDay) : undefined,
         end: this.maxDay ? this.pickerDate(this.maxDay) : undefined, selected: this.pickerDate(day),
         onDateAccept: (date: Date): void => {
-          if (this.live && !this.disabled && this.value === original)
-            this.onChange(date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0'));
+          const value = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+          if (this.live && !this.disabled && this.value === original && this.contextKey === contextKey &&
+            (!this.minDay || value >= this.minDay) && (!this.maxDay || value <= this.maxDay)) {
+            this.onChange(value);
+          }
         }
       });
     }
   }
   build() {
-    Column({space: 4}) {
-      Text(this.label).fontSize(16).fontColor(palette(this.night).ink)
-      Button(this.value || '请选择', {type: ButtonType.Normal}).id(this.inputId).width('100%').height(48).fontSize(16)
+    Column({space: 8}) {
+      serviceLabel({text: this.label, night: this.night})
+      Button({type: ButtonType.Normal}) {
+        Row({space: 8}) {
+          Text(this.value || '请选择').fontSize(16)
+            .fontColor(this.value ? palette(this.night).ink : palette(this.night).muted).layoutWeight(1)
+          Text((this.clock ? '选择时间' : '选择日期') + ' ›').fontSize(14).fontColor(palette(this.night).muted)
+        }.width('100%')
+      }.id(this.inputId).width('100%').height(50).padding({left: 12, right: 12})
         .accessibilityText(this.label + ' ' + (this.value || '请选择'))
-        .fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface)
+        .backgroundColor(palette(this.night).surface)
         .border({width: 1, color: palette(this.night).outline}).borderRadius(4).enabled(!this.disabled).onClick(() => this.pick())
     }.width('100%').alignItems(HorizontalAlign.Start)
   }

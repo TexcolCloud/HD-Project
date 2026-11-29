@@ -7,14 +7,26 @@ import { ref, reactive, onMounted, onUnmounted, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { get, post, patch, ApiError } from "../api/client";
 import type { Model, Visitor, Building } from "../api/types";
-import { errorText, notify, dateTime, isoTime } from "../ui";
+import {
+  errorText,
+  notify,
+  dateTime,
+  isoTime,
+  localDate,
+  localDateTime,
+} from "../ui";
 import Drawer from "../components/Drawer.vue";
 import Pagination from "../components/Pagination.vue";
 import StatusBadge from "../components/StatusBadge.vue";
 import LookupSelect from "../components/LookupSelect.vue";
 import Icon from "../components/Icon.vue";
 import { useLatestQuery } from "../composables/useLatestQuery";
-import { filterPhoneInput, isMobilePhone, mobilePhoneError } from "../phone";
+import {
+  isMobilePhone,
+  phoneErrorMessage,
+  phoneInputError,
+  phoneInputValue,
+} from "../phone";
 import { session } from "../session";
 
 const askConfirm = useConfirm();
@@ -130,7 +142,22 @@ async function save() {
   formError.value = "";
   const phone = form.phone.trim();
   if ((phone || modal.value === "create") && !isMobilePhone(phone)) {
-    phoneError.value = mobilePhoneError;
+    phoneError.value = phoneErrorMessage(phone, "请输入访客联系电话");
+    return;
+  }
+  if (
+    !form.visitorName ||
+    !form.purpose ||
+    (modal.value === "create" && !form.visitedStudentId) ||
+    (modal.value === "correction" && !correctionReason.value.trim())
+  ) {
+    formError.value = !form.visitorName
+      ? "请输入访客姓名"
+      : modal.value === "create" && !form.visitedStudentId
+        ? "请选择被访学生"
+        : !form.purpose
+          ? "请输入来访事由"
+          : "请输入更正原因";
     return;
   }
   saving.value = true;
@@ -383,11 +410,20 @@ watch(
       </label>
       <label>
         入访开始日期
-        <input v-model="filters.startDate" type="date" />
+        <input
+          v-model="filters.startDate"
+          type="date"
+          :max="filters.endDate || localDate()"
+        />
       </label>
       <label>
         截止日期
-        <input v-model="filters.endDate" type="date" :min="filters.startDate" />
+        <input
+          v-model="filters.endDate"
+          type="date"
+          :min="filters.startDate"
+          :max="localDate()"
+        />
       </label>
       <button class="btn primary" :disabled="busy">查询</button>
       <button
@@ -481,21 +517,25 @@ watch(
     <form class="form" @input="dirty = true" @submit.prevent="save">
       <label>
         访客姓名 *
-        <input v-model.trim="form.visitorName" required maxlength="60" />
+        <input
+          v-model.trim="form.visitorName"
+          required
+          maxlength="50"
+          @invalid="formError = '请输入访客姓名'"
+        />
       </label>
       <label>
         联系电话 {{ modal === "create" ? "*" : "（留空保留）" }}
         <input
-          v-model.trim="form.phone"
+          v-model="form.phone"
           type="tel"
-          maxlength="11"
           inputmode="numeric"
           :aria-required="modal === 'create'"
           :aria-invalid="!!phoneError"
           :aria-describedby="phoneError ? 'visitor-phone-error' : undefined"
           @input="
-            form.phone = filterPhoneInput($event);
-            phoneError = '';
+            form.phone = phoneInputValue($event);
+            phoneError = phoneInputError(form.phone);
           "
         />
         <small
@@ -521,7 +561,12 @@ watch(
       </div>
       <label>
         来访事由 *
-        <input v-model.trim="form.purpose" required maxlength="200" />
+        <input
+          v-model.trim="form.purpose"
+          required
+          maxlength="200"
+          @invalid="formError = '请输入来访事由'"
+        />
       </label>
       <div class="button-row">
         <button
@@ -539,7 +584,15 @@ watch(
       </div>
       <label>
         入访时间
-        <input v-model="arrivedLocal" type="datetime-local" />
+        <input
+          v-model="arrivedLocal"
+          type="datetime-local"
+          :max="
+            leftLocal ||
+            (selected?.leftAt && localDateTime(new Date(selected.leftAt))) ||
+            localDateTime()
+          "
+        />
         <small>
           {{
             modal === "create" ? "留空使用当前时间。" : "留空保留原入访时间。"
@@ -548,7 +601,15 @@ watch(
       </label>
       <label v-if="modal === 'correction' && selected?.leftAt">
         离访时间
-        <input v-model="leftLocal" type="datetime-local" />
+        <input
+          v-model="leftLocal"
+          type="datetime-local"
+          :min="
+            arrivedLocal ||
+            (selected?.arrivedAt && localDateTime(new Date(selected.arrivedAt)))
+          "
+          :max="localDateTime()"
+        />
         <small>留空保留原离访时间。</small>
       </label>
       <label>
@@ -654,7 +715,12 @@ watch(
       </p>
       <label>
         实际离访时间
-        <input v-model="departureTime" type="datetime-local" />
+        <input
+          v-model="departureTime"
+          type="datetime-local"
+          :min="localDateTime(new Date(leaveCandidate.arrivedAt))"
+          :max="localDateTime()"
+        />
         <small>留空按当前时间记录；补登可选择实际离开时刻</small>
       </label>
       <div class="button-row">

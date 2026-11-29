@@ -236,20 +236,22 @@ watch(buildingId, load);
                     <small>{{ r.handlerName || "尚未接单" }}</small>
                   </td>
                   <td>
-                    <button
-                      v-if="
-                        r.status === 'SUBMITTED' &&
-                        r.allowedActions.includes('accept')
-                      "
-                      class="text-link"
-                      :disabled="!!accepting"
-                      @click="accept(r)"
-                    >
-                      接单
-                    </button>
-                    <RouterLink :to="'/repairs/' + r.id" class="text-link">
-                      查看详情
-                    </RouterLink>
+                    <div class="cell-actions">
+                      <button
+                        v-if="
+                          r.status === 'SUBMITTED' &&
+                          r.allowedActions.includes('accept')
+                        "
+                        class="text-link"
+                        :disabled="!!accepting"
+                        @click="accept(r)"
+                      >
+                        接单
+                      </button>
+                      <RouterLink :to="'/repairs/' + r.id" class="text-link">
+                        查看详情
+                      </RouterLink>
+                    </div>
                   </td>
                 </tr>
                 <tr v-if="!repairs.length">

@@ -7,7 +7,7 @@ import {
   PhoneChangeRequest, PhoneCodeRequest, User
 } from '../../models/ApiModels';
 import { Api } from '../../services/Api';
-import { isMobileNumber } from '../../services/Labels';
+import { mobilePhoneError, mobilePhoneInputError } from '../../services/Labels';
 import { accountCode, cooldownSeconds } from './AccountInput';
 
 interface AccountFieldArgs {
@@ -33,6 +33,7 @@ export struct AccountWorkspace {
   onComplete: (result: AccountSecurityResult, revoked: boolean, message: string) => void = () => {};
   @State operation: string = '';
   @State phone: string = '';
+  @State phoneError: string = '';
   @State currentPassword: string = '';
   @State newPassword: string = '';
   @State firstCode: string = '';
@@ -80,6 +81,7 @@ export struct AccountWorkspace {
   }
   private clearInputs(): void {
     this.phone = '';
+    this.phoneError = '';
     this.currentPassword = '';
     this.newPassword = '';
     this.firstCode = '';
@@ -102,9 +104,10 @@ export struct AccountWorkspace {
     this.onError('');
   }
   private editPhone(value: string): void {
-    value = value.replace(/\D/g, '').slice(0, 11);
     if (value === this.phone) return;
     this.phone = value;
+    this.phoneError = mobilePhoneInputError(value);
+    this.onError('');
     if (this.kind() === 'change') {
       this.secondImage = '';
       this.secondId = '';
@@ -129,7 +132,8 @@ export struct AccountWorkspace {
     const kind = this.kind();
     const phone = this.phone.trim();
     const needsDestination = this.needsPhone(kind) && (kind !== 'change' || second);
-    if (needsDestination && !isMobileNumber(phone)) { this.onError('请输入11位手机号'); return; }
+    const phoneErr = needsDestination ? mobilePhoneError(phone, kind === 'change' ? '请输入新手机号' : '请输入手机号') : '';
+    if (phoneErr) { this.phoneError = phoneErr; return; }
     if (kind !== 'activate' && kind !== 'recover' && !this.currentPassword) {
       this.onError('请输入当前密码');
       return;
@@ -250,11 +254,20 @@ export struct AccountWorkspace {
     Column({space: 8}) {
       serviceLabel({text: $$.label, night: this.night})
       TextInput({text: $$.value, placeholder: $$.label}).id($$.id).type($$.type)
-        .inputFilter($$.type === InputType.PhoneNumber || $$.type === InputType.Number ? '[0-9]' : '')
+        .inputFilter($$.type === InputType.Number ? '[0-9]' : '')
         .maxLength($$.maximum).enabled(!this.busy).onChange($$.change)
+        .onPaste((content: string, event: PasteEvent): void => {
+          if ($$.type === InputType.PhoneNumber && mobilePhoneInputError(content)) {
+            event.preventDefault?.();
+            $$.change(content);
+          }
+        })
         .fontSize(16).fontColor(this.ink()).placeholderColor(palette(this.night).muted)
         .height(50).padding({left: 12, right: 12}).borderRadius(4)
         .backgroundColor(palette(this.night).surface).border({width: 1, color: palette(this.night).outline})
+      if ($$.type === InputType.PhoneNumber && this.phoneError) {
+        Text(this.phoneError).fontSize(14).fontColor(palette(this.night).danger).width('100%')
+      }
     }.alignItems(HorizontalAlign.Start).width('100%')
   }
   @Builder
@@ -266,7 +279,7 @@ export struct AccountWorkspace {
     Button((second ? this.secondWait : this.firstWait) > 0
       ? '重新发送（' + (second ? this.secondWait : this.firstWait) + '秒）'
       : (second ? this.secondImage : this.firstImage) ? '换一张' : second ? '获取新手机号验证码' : this.kind() === 'change' ? '获取原手机号验证码' : '获取验证码', {type: ButtonType.Normal})
-      .id(second ? 'account-send-new' : 'account-send').fontSize(14).height(48)
+      .id(second ? 'account-send-new' : 'account-send').width('100%').fontSize(14).height(48)
       .fontColor(this.ink()).backgroundColor(palette(this.night).surface).borderRadius(4)
       .border({width: 1, color: palette(this.night).outline})
       .enabled(!this.busy && (second ? this.secondWait === 0 : this.firstWait === 0))
@@ -280,7 +293,7 @@ export struct AccountWorkspace {
     }
     if (this.needsPhone(this.kind()) && !this.resetToken) {
       this.Field({id: 'account-phone', label: this.kind() === 'change' ? '新手机号' : '手机号', value: this.phone,
-        change: (value: string) => this.editPhone(value), type: InputType.PhoneNumber, maximum: 11})
+        change: (value: string) => this.editPhone(value), type: InputType.PhoneNumber, maximum: 150})
     }
     if (this.kind() === 'change') {
       this.SendCode(true)
@@ -318,18 +331,25 @@ export struct AccountWorkspace {
         Text('找回密码').fontSize(24).fontWeight(FontWeight.Medium).fontColor(this.ink()).width('100%')
       }
       if (this.screen === 'account') {
-        serviceDetail({label: '登录手机号', value: this.user?.phoneMasked || '未绑定', night: this.night})
-        serviceDetail({label: '安全恢复码', value: this.user?.recoveryCodeConfigured ? '已设置' : '未设置', night: this.night})
+        Column({space: 0}) {
+          serviceDetail({label: '登录手机号', value: this.user?.phoneMasked || '未绑定', night: this.night})
+          serviceDetail({label: '安全恢复码', value: this.user?.recoveryCodeConfigured ? '已设置' : '未设置', night: this.night})
+        }.width('100%').padding({left: 16, right: 16, top: 6, bottom: 6}).backgroundColor(palette(this.night).surface)
+          .border({width: 1, color: palette(this.night).line}).borderRadius(6)
         if (this.user?.phoneMasked) {
-          Button('更换手机号', {type: ButtonType.Normal}).id('account-change-mode').height(48).fontSize(16).borderRadius(4)
-            .fontColor(this.operation === 'change' ? palette(this.night).onPrimary : this.ink())
-            .backgroundColor(this.operation === 'change' ? this.ink() : palette(this.night).surface)
-            .enabled(!this.busy).onClick(() => this.choose('change'))
-          Button(this.user?.recoveryCodeConfigured ? '重签安全恢复码' : '生成安全恢复码', {type: ButtonType.Normal})
-            .id('account-replace-mode').height(48).fontSize(16).borderRadius(4)
-            .fontColor(this.operation === 'replace' ? palette(this.night).onPrimary : this.ink())
-            .backgroundColor(this.operation === 'replace' ? this.ink() : palette(this.night).surface)
-            .enabled(!this.busy).onClick(() => this.choose('replace'))
+          Row({space: 10}) {
+            Button('更换手机号', {type: ButtonType.Normal}).id('account-change-mode').layoutWeight(1).height(48).fontSize(15).borderRadius(4)
+              .fontColor(this.operation === 'change' ? palette(this.night).onPrimary : this.ink())
+              .backgroundColor(this.operation === 'change' ? this.ink() : palette(this.night).surface)
+              .border({width: 1, color: palette(this.night).outline})
+              .enabled(!this.busy).onClick(() => this.choose('change'))
+            Button(this.user?.recoveryCodeConfigured ? '重签安全恢复码' : '生成安全恢复码', {type: ButtonType.Normal})
+              .id('account-replace-mode').layoutWeight(1).height(48).fontSize(15).borderRadius(4)
+              .fontColor(this.operation === 'replace' ? palette(this.night).onPrimary : this.ink())
+              .backgroundColor(this.operation === 'replace' ? this.ink() : palette(this.night).surface)
+              .border({width: 1, color: palette(this.night).outline})
+              .enabled(!this.busy).onClick(() => this.choose('replace'))
+          }.width('100%')
         }
       }
       if (this.kind()) { this.Form() }
@@ -338,7 +358,7 @@ export struct AccountWorkspace {
           .fontSize(14).fontColor(palette(this.night).muted).lineHeight(22).width('100%')
       }
       Button(this.screen === 'activate' ? '改用密码首次登录' : this.screen === 'recover' ? '返回登录' : '返回我的')
-        .id('account-back').height(48).fontSize(14).fontColor(this.ink()).backgroundColor(Color.Transparent)
+        .id('account-back').width('100%').height(48).fontSize(14).fontColor(this.ink()).backgroundColor(Color.Transparent)
         .enabled(!this.busy).onClick(this.onExit)
     }.width('100%').alignItems(HorizontalAlign.Start)
       .padding({left: this.screen === 'recover' ? 24 : 0, right: this.screen === 'recover' ? 24 : 0,

@@ -17,6 +17,7 @@ import {
   statusNames,
   categoryNames,
   actionNames,
+  localDate,
 } from "../ui";
 import Drawer from "../components/Drawer.vue";
 import Pagination from "../components/Pagination.vue";
@@ -261,11 +262,20 @@ watch(
       </label>
       <label>
         提交开始日期
-        <input v-model="filters.startDate" type="date" />
+        <input
+          v-model="filters.startDate"
+          type="date"
+          :max="filters.endDate || localDate()"
+        />
       </label>
       <label>
         截止日期
-        <input v-model="filters.endDate" type="date" :min="filters.startDate" />
+        <input
+          v-model="filters.endDate"
+          type="date"
+          :min="filters.startDate"
+          :max="localDate()"
+        />
       </label>
       <button class="btn primary" :disabled="busy">查询</button>
       <button
