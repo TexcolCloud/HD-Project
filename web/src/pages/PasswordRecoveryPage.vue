@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { post } from "../api/client";
 import type { Model } from "../api/types";
-import { filterPhoneInput, isMobilePhone, mobilePhoneError } from "../phone";
+import { isMobilePhone, phoneErrorMessage, phoneInputError } from "../phone";
 import { clearLocalSession } from "../session";
 import { errorText, notify } from "../ui";
 
@@ -21,16 +21,19 @@ const phone = ref(""),
   password = ref(""),
   confirmation = ref(""),
   busy = ref(false),
-  error = ref("");
+  error = ref(""),
+  phoneError = ref("");
 
-watch(phone, () => {
+watch(phone, (value) => {
   captchaImage.value = challengeId.value = code.value = error.value = "";
+  phoneError.value = phoneInputError(value);
 });
 
 async function act(operation: () => Promise<void>) {
   if (busy.value) return;
   busy.value = true;
   error.value = "";
+  phoneError.value = "";
   try {
     await operation();
   } catch (cause) {
@@ -44,7 +47,7 @@ function requestCode() {
   if (wait.value) return;
   return act(async () => {
     if (!isMobilePhone(phone.value)) {
-      error.value = mobilePhoneError;
+      phoneError.value = phoneErrorMessage(phone.value, "请输入已绑定手机号");
       return;
     }
     const result = await post<Model<"PhoneChallengeResult">>(
@@ -64,7 +67,10 @@ function requestCode() {
 
 function verify() {
   return act(async () => {
-    if (!challengeId.value) return;
+    if (!challengeId.value || !code.value.trim()) {
+      error.value = !challengeId.value ? "请先获取验证码" : "请输入验证码";
+      return;
+    }
     proof.value = await post<Model<"PasswordRecoveryVerifyResult">>(
       "/auth/password-recovery/verify",
       {
@@ -80,8 +86,19 @@ function verify() {
 function complete() {
   return act(async () => {
     if (!proof.value) return;
-    if (password.value !== confirmation.value) {
-      error.value = "两次输入的新密码不一致";
+    if (
+      !password.value ||
+      !confirmation.value ||
+      password.value.length < 10 ||
+      password.value !== confirmation.value
+    ) {
+      error.value = !password.value
+        ? "请输入新密码"
+        : password.value.length < 10
+          ? "新密码至少需要10位"
+          : !confirmation.value
+            ? "请确认新密码"
+            : "两次输入的新密码不一致";
       return;
     }
     if (proof.value.recoveryCodeRequired && !recoveryCode.value.trim()) {
@@ -134,23 +151,21 @@ function reset() {
             <input
               v-model="phone"
               type="tel"
-              maxlength="11"
               inputmode="numeric"
               autocomplete="tel"
               :disabled="busy"
-              :aria-invalid="error === mobilePhoneError"
+              :aria-invalid="!!phoneError"
               :aria-describedby="
-                error === mobilePhoneError ? 'recovery-phone-error' : undefined
+                phoneError ? 'recovery-phone-error' : undefined
               "
-              @input="phone = filterPhoneInput($event)"
             />
             <small
-              v-if="error === mobilePhoneError"
+              v-if="phoneError"
               id="recovery-phone-error"
               class="field-error"
               role="alert"
             >
-              {{ error }}
+              {{ phoneError }}
             </small>
           </label>
           <template v-if="challengeId">
@@ -167,6 +182,7 @@ function reset() {
               {{ captchaImage ? "图形验证码（不区分大小写）" : "短信验证码" }}
               <input
                 v-model="code"
+                @invalid="error = '请输入验证码'"
                 required
                 maxlength="6"
                 :inputmode="captchaImage ? 'text' : 'numeric'"
@@ -190,6 +206,7 @@ function reset() {
             安全恢复码
             <input
               v-model="recoveryCode"
+              @invalid="error = '请输入安全恢复码'"
               required
               name="recovery-code"
               :type="showRecovery ? 'text' : 'password'"
@@ -211,6 +228,7 @@ function reset() {
             新密码
             <input
               v-model="password"
+              @invalid="error = '请输入至少10位的新密码'"
               required
               type="password"
               minlength="10"
@@ -224,6 +242,7 @@ function reset() {
             确认新密码
             <input
               v-model="confirmation"
+              @invalid="error = '请确认新密码'"
               required
               type="password"
               minlength="10"
@@ -241,11 +260,7 @@ function reset() {
             重新验证手机号
           </button>
         </template>
-        <p
-          v-if="error && error !== mobilePhoneError"
-          class="error-banner"
-          role="alert"
-        >
+        <p v-if="error" class="error-banner" role="alert">
           {{ error }}
         </p>
         <button

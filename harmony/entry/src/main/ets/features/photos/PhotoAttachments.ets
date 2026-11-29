@@ -42,8 +42,8 @@ export struct PhotoAttachments {
         Row({space: 10}) {
           Image(uri).width(56).height(56).objectFit(ImageFit.Cover).borderRadius(3)
           Text('上传失败').fontSize(14).fontColor(palette(this.night).danger).layoutWeight(1)
-          Button('重试').height(48).fontSize(14).fontColor(palette(this.night).ink).backgroundColor(Color.Transparent).enabled(!this.busy).onClick(() => this.controller.retry(uri, this.usage))
-          Button('移除').height(48).fontSize(14).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.busy).onClick(() => this.controller.removeFailed(uri, this.usage))
+          Button('重试').layoutWeight(1).height(48).fontSize(14).fontColor(palette(this.night).ink).backgroundColor(Color.Transparent).enabled(!this.busy).onClick(() => this.controller.retry(uri, this.usage))
+          Button('移除').layoutWeight(1).height(48).fontSize(14).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.busy).onClick(() => this.controller.removeFailed(uri, this.usage))
         }.width('100%').padding(8).backgroundColor(palette(this.night).surface).border({width: 1, color: palette(this.night).line}).borderRadius(4)
       }, (uri: string) => uri)
       Button(this.busy ? '正在上传，请稍候…' : '＋ 从相册选择图片', {type: ButtonType.Normal}).id(this.usage === 'REPORT' ? 'repair-add-image' : this.usage === 'RESULT' ? 'result-add-image' : 'hygiene-add-image').width('100%').height(54).fontSize(16)

@@ -2,7 +2,7 @@ import { TaskTransfer } from "../dispatch/TaskTransfer";
 import { DraftNotice } from "../DraftNotice";
 import { serviceLabel, serviceField, servicePrimary, serviceSecondary, serviceSection, serviceEmpty, serviceDetail, repairStatusColor } from '../../components/ServiceParts';
 import { User, Room, Repair, RepairEvent, FileAsset } from '../../models/ApiModels';
-import { statusLabel, categoryLabel, actionLabel, dateText, appointment, statusPrefix } from '../../services/Labels';
+import { statusLabel, categoryLabel, actionLabel, dateText, appointment, statusPrefix, mobilePhoneInputError } from '../../services/Labels';
 import { palette } from '../../components/Palette';
 import { SecureImage } from '../../components/SecureImage';
 import { WorkspaceHost, emptyWorkspaceHost } from '../WorkspaceHost';
@@ -121,11 +121,14 @@ export struct RepairWorkspace {
       if (this.state.repairPriority === 'URGENT') { serviceField({label: '较急原因 *', value: this.state.repairUrgentReason, change: (v: string)  => { this.state.repairUrgentReason = v; this.controller.saveDraft(); }, placeholder: '说明需要优先处理的情况', multiline: true, night: this.night, page: this.page}) }
       serviceField({label: '联系人 *', value: this.state.contactName, change: (v: string)  => { this.state.contactName = v; this.controller.saveDraft(); }, placeholder: '方便宿管联系的姓名', night: this.night, page: this.page})
       serviceField({label: '联系电话 *', value: this.state.contactPhone, change: (v: string) => {
-        this.state.contactPhone = v; this.state.phoneError = ''; this.controller.saveDraft();
-      }, invalidPhonePaste: () => { this.state.phoneError = '请输入11位手机号'; }, error: this.state.phoneError,
+        this.state.contactPhone = v;
+        this.state.phoneError = mobilePhoneInputError(v);
+        this.controller.saveDraft();
+      }, error: this.state.phoneError,
         placeholder: '请输入11位手机号', inputType: InputType.PhoneNumber, night: this.night, page: this.page})
       VisitWindowFields({draft: this.state.visitDraft, night: this.night, onChange: (draft: VisitWindowDraft) => { this.state.visitDraft = draft; this.controller.saveDraft(); }})
-      serviceSecondary({label: this.showPlace ? '收起宿舍位置核对' : '核对宿舍位置', click: () => { this.showPlace = !this.showPlace; }, night: this.night, busy: this.state.busy})
+      serviceSecondary({label: this.showPlace ? '收起宿舍位置核对' : '核对宿舍位置', click: () => { this.showPlace = !this.showPlace; }, night: this.night, full: true, busy: this.state.busy})
+      Blank().height(12)
       if (this.showPlace) { StudentPlaceCheck({room: this.room, night: this.night, onUnauthorized: (error: Error) => this.host.fail(error)}) }
       servicePrimary({label: '提交报修', click: () => this.controller.submitRepair(), night: this.night, page: this.page, busy: this.state.busy, uploading: this.state.uploading, enabled: !!this.room})
     }.width('100%').alignItems(HorizontalAlign.Start)

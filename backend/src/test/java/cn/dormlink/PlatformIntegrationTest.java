@@ -2,7 +2,10 @@ package cn.dormlink;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import cn.dormlink.shared.jdbc.Db;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
@@ -30,6 +33,8 @@ class PlatformIntegrationTest {
     }
 
     @LocalServerPort int port;
+    @Autowired Db db;
+    @Autowired Seed seed;
     final HttpClient http = HttpClient.newHttpClient();
     final tools.jackson.databind.json.JsonMapper json =
             new tools.jackson.databind.json.JsonMapper();
@@ -64,6 +69,56 @@ class PlatformIntegrationTest {
                                 .build(),
                         HttpResponse.BodyHandlers.ofString());
         return json.readTree(r.body()).path("data").path("token").asText();
+    }
+
+    @Test
+    void demoFixturesCoverBothBuildingsAndRemainUnchangedOnRestart() {
+        var students =
+                db.rows(
+                        "SELECT u.username, r.building_name FROM student s JOIN sys_user u ON"
+                            + " u.id=s.user_id LEFT JOIN residence r ON r.active_student_id=s.id"
+                            + " WHERE s.student_no BETWEEN '20260001' AND '20260016' ORDER BY"
+                            + " s.student_no");
+        assertThat(students).hasSize(16);
+        assertThat(students.stream().filter(row -> row.get("buildingName") == null)).hasSize(6);
+        assertThat(students.stream().filter(row -> "A栋".equals(row.get("buildingName"))))
+                .hasSize(5);
+        assertThat(students.stream().filter(row -> "B栋".equals(row.get("buildingName"))))
+                .hasSize(5);
+        assertThat(students.get(2))
+                .containsEntry("username", "student3")
+                .containsEntry("buildingName", null);
+        var orders =
+                db.rows(
+                        "SELECT order_no,status,submitted_at FROM repair_order WHERE order_no LIKE"
+                                + " 'BX-DEMO-%' ORDER BY order_no");
+        assertThat(orders)
+                .extracting(row -> row.get("status"))
+                .containsExactly(
+                        "SUBMITTED",
+                        "SUBMITTED",
+                        "ACCEPTED",
+                        "PENDING_CONFIRMATION",
+                        "COMPLETED",
+                        "COMPLETED");
+        var messages =
+                db.rows(
+                        "SELECT id,created_at,delivery_state FROM service_message WHERE source_key"
+                                + " LIKE 'seed:%' ORDER BY id");
+        assertThat(messages)
+                .hasSize(7)
+                .allSatisfy(row -> assertThat(row.get("deliveryState")).isEqualTo("DELIVERED"));
+        seed.run(null);
+        assertThat(
+                        db.rows(
+                                "SELECT order_no,status,submitted_at FROM repair_order WHERE"
+                                        + " order_no LIKE 'BX-DEMO-%' ORDER BY order_no"))
+                .isEqualTo(orders);
+        assertThat(
+                        db.rows(
+                                "SELECT id,created_at,delivery_state FROM service_message WHERE"
+                                        + " source_key LIKE 'seed:%' ORDER BY id"))
+                .isEqualTo(messages);
     }
 
     @Test

@@ -39,6 +39,10 @@ export struct VisitWindowFields {
     } else {
       if (field === 'startDay') { next.startDay = value; next.endDay = value; }
       else { next.startClock = value; next.endDay = next.startDay; }
+      const now = beijingClock();
+      if (next.startDay === today() && next.startClock && next.startClock < now) {
+        next.startClock = now;
+      }
       if (next.startClock && (!next.endClock || next.endDay + next.endClock <= next.startDay + next.startClock)) {
         const end = suggestedVisitEnd(next.startDay, next.startClock);
         next.endClock = end.clock; next.endDay = end.day;

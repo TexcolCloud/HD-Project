@@ -108,7 +108,7 @@ export struct HomeWorkspace {
         Button('登记访客', {type: ButtonType.Normal})
           .id('create-visitor').layoutWeight(1).height(48).fontSize(16).backgroundColor(this.surface()).fontColor(this.ink())
           .border({width: 1, color: palette(this.night).outline}).borderRadius(4).onClick(() => this.host.navigate('visitor-create'))
-        Button('录入评分', {type: ButtonType.Normal})
+        Button('卫生评分', {type: ButtonType.Normal})
           .id('create-hygiene').layoutWeight(1).height(48).fontSize(16).backgroundColor(this.surface()).fontColor(this.ink())
           .border({width: 1, color: palette(this.night).outline}).borderRadius(4).onClick(() => this.host.navigate('hygiene-create'))
       }.width('100%')

@@ -2,7 +2,7 @@ import { DateTimeField, TimePresets } from '../../components/DateTimeFields';
 import { DraftNotice } from "../DraftNotice";
 import { serviceLabel, serviceField, servicePrimary, serviceSecondary, serviceEmpty } from '../../components/ServiceParts';
 import { User, Room, FileAsset, Hygiene } from '../../models/ApiModels';
-import { beijingClock, dateText, gradeLabel, today } from '../../services/Labels';
+import { beijingClock, beijingParts, dateText, daysAgo, gradeLabel, today } from '../../services/Labels';
 import { palette } from '../../components/Palette';
 import { SecureImage } from '../../components/SecureImage';
 import { WorkspaceHost, emptyWorkspaceHost } from '../WorkspaceHost';
@@ -26,9 +26,6 @@ export struct HygieneWorkspace {
   private buildingOptions(): Room[] {
     return this.state.rooms.filter((r: Room, i: number, all: Room[]): boolean => all.findIndex((other: Room): boolean => other.buildingId === r.buildingId) === i);
   }
-  private live: boolean = false;
-  aboutToAppear(): void { this.live = true; }
-  aboutToDisappear(): void { this.live = false; }
   private manager(): boolean { return this.user?.role === 'MANAGER'; }
   private surface(): string { return palette(this.night).surface; }
 
@@ -40,22 +37,29 @@ export struct HygieneWorkspace {
 
   private soft(): string { return palette(this.night).soft; }
 
-  private calendarDate(day: string): Date {
-    return new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  private inspectionContext(): string {
+    return this.state.inspectionRoomId + ':' + this.state.correctionId + ':' + this.state.inspectionDate;
   }
 
-  private selectDate(): void {
-    const date = this.state.inspectionDate;
-    const room = this.state.inspectionRoomId;
-    const correction = this.state.correctionId;
-    this.getUIContext().showDatePickerDialog({
-      selected: this.calendarDate(date), end: this.calendarDate(today()),
-      onDateAccept: (selected: Date): void => {
-        if (!this.live || this.page !== 'hygiene-create' || this.state.inspectionDate !== date ||
-          this.state.inspectionRoomId !== room || this.state.correctionId !== correction) return;
-        this.controller.chooseDate(selected.getFullYear() + '-' + String(selected.getMonth() + 1).padStart(2, '0') + '-' + String(selected.getDate()).padStart(2, '0'));
-      }
-    });
+  private inspectionMinDay(): string {
+    const limit = daysAgo(90);
+    if (!this.state.correctionId || !this.state.originalAt) return limit;
+    const original = beijingParts(this.state.originalAt).day;
+    return original < limit ? original : limit;
+  }
+
+  private applyInspectionDate(value: string): void {
+    if (value === this.state.inspectionDate && value === today() && this.state.inspectionTime > beijingClock()) {
+      this.applyInspectionTime(this.state.inspectionTime);
+      return;
+    }
+    void this.controller.chooseDate(value);
+  }
+
+  private applyInspectionTime(value: string): void {
+    const now = beijingClock();
+    this.state.inspectionTime = this.state.inspectionDate === today() && value > now ? now : value;
+    this.controller.editDraft();
   }
 
   @Builder
@@ -142,16 +146,23 @@ export struct HygieneWorkspace {
         .width('100%').height(48).border({width: 1, color: palette(this.night).outline}).borderRadius(4).margin({bottom:16})
         .onSelect((index: number) => { const r = this.controller.visibleRooms()[index]; if (r) this.controller.chooseRoom(r.id); })
       }
-      serviceLabel({text: '检查日期 *', night: this.night})
-      Button(this.state.inspectionDate + '  更改日期', {type: ButtonType.Normal}).id('hygiene-date').height(50).width('100%').fontSize(16).fontColor(this.ink())
-        .backgroundColor(this.surface()).border({width: 1, color: palette(this.night).outline}).borderRadius(4).margin({top: 8, bottom: 18})
-        .enabled(!this.state.busy && !this.state.draftBlocked && !this.state.uploading).onClick(() => this.selectDate())
-      DateTimeField({label: '实际检查时间 *', inputId:'hygiene-inspection-time', value: this.state.inspectionTime, clock: true, night: this.night,
+      DateTimeField({label: '检查日期 *', inputId: 'hygiene-date', minDay: this.inspectionMinDay(), maxDay: today(),
+        contextKey: this.inspectionContext(),
+        value: this.state.inspectionDate, night: this.night,
         disabled: this.state.busy || this.state.uploading || this.state.draftBlocked,
-        onChange: (value: string) => { this.state.inspectionTime = value; this.controller.editDraft(); }})
+        onChange: (value: string) => this.applyInspectionDate(value)})
+      Blank().height(8)
+      TimePresets({labels: ['今天', '昨天'], night: this.night,
+        disabled: this.state.busy || this.state.uploading || this.state.draftBlocked,
+        onChoose: (index: number) => this.applyInspectionDate(index === 0 ? today() : daysAgo(1))})
+      Blank().height(16)
+      DateTimeField({label: '实际检查时间 *', inputId:'hygiene-inspection-time', value: this.state.inspectionTime, clock: true, night: this.night,
+        contextKey: this.inspectionContext(), disabled: this.state.busy || this.state.uploading || this.state.draftBlocked,
+        onChange: (value: string) => this.applyInspectionTime(value)})
+      Blank().height(8)
       TimePresets({labels: ['当前时间'], night: this.night, disabled: this.state.busy || this.state.uploading || this.state.draftBlocked,
         onChoose: () => { this.state.inspectionTime = beijingClock(); this.controller.editDraft(); }})
-      Text('北京时间。补录时填写实际检查的日期与时刻，不使用保存时间代替。').fontSize(14).fontColor(this.muted()).lineHeight(21).margin({bottom: 18})
+      Text('北京时间。补录时填写实际检查的日期与时刻，不使用保存时间代替。').fontSize(14).fontColor(this.muted()).lineHeight(21).margin({top: 8, bottom: 18})
       serviceLabel({text: '巡检轮次 *', night: this.night})
       Text(this.state.inspectionRound === 'ROUTINE' ? '日常巡检' : '关联复查 · 第 ' + (this.state.inspectionRound.slice(7) || '1') + ' 次')
         .fontSize(14).fontColor(this.muted()).lineHeight(21).width('100%').margin({top: 8, bottom: 18})
@@ -161,9 +172,9 @@ export struct HygieneWorkspace {
           serviceLabel({text: this.state.alreadyRecorded ? '同轮已有评分' : '上次巡检评分', night: this.night})
           this.InspectionSummary({item: this.state.comparison})
           if (this.state.alreadyRecorded) {
-            serviceSecondary({label: '更正评分', click: () => { if (this.state.comparison) this.controller.correct(this.state.comparison); }, night: this.night, busy: this.state.busy || this.state.draftBlocked})
+            serviceSecondary({label: '更正评分', click: () => { if (this.state.comparison) this.controller.correct(this.state.comparison); }, night: this.night, full: true, busy: this.state.busy || this.state.draftBlocked})
           } else {
-            serviceSecondary({label: '带入四项分数', click: () => this.controller.usePreviousScores(), night: this.night, busy: this.state.busy || this.state.draftBlocked})
+            serviceSecondary({label: '带入四项分数', click: () => this.controller.usePreviousScores(), night: this.night, full: true, busy: this.state.busy || this.state.draftBlocked})
           }
         }.width('100%').alignItems(HorizontalAlign.Start).padding(14).backgroundColor(this.soft()).borderRadius(4).margin({bottom: 18})
       }
@@ -173,9 +184,9 @@ export struct HygieneWorkspace {
           if (this.state.currentCorrection) {
             this.InspectionSummary({item: this.state.currentCorrection})
             if (!this.state.currentCorrection.voidedAt) {
-              serviceSecondary({label: '使用最新版本继续', click: () => this.controller.adoptCorrectionVersion(), night: this.night, busy: this.state.busy})
+              serviceSecondary({label: '使用最新版本继续', click: () => this.controller.adoptCorrectionVersion(), night: this.night, full: true, busy: this.state.busy})
             } else { Text('该记录已作废。').fontSize(14).fontColor(this.muted()).width('100%') }
-          } else { serviceSecondary({label: '重新读取记录', click: () => this.controller.loadCorrectionConflict(), night: this.night, busy: this.state.busy}) }
+          } else { serviceSecondary({label: '重新读取记录', click: () => this.controller.loadCorrectionConflict(), night: this.night, full: true, busy: this.state.busy}) }
         }.width('100%').alignItems(HorizontalAlign.Start).padding(14).backgroundColor(this.soft()).borderRadius(4).margin({bottom: 18})
       }
       if (!this.state.alreadyRecorded) {
@@ -197,16 +208,18 @@ export struct HygieneWorkspace {
       servicePrimary({label: this.state.correctionId ? '保存更正' : '保存评分', click: () => this.controller.submitHygiene(), night: this.night, page: this.page, busy: this.state.busy, uploading: this.state.uploading,
         enabled: !this.state.draftBlocked && !this.state.correctionConflict && (!!this.state.correctionId || this.state.targetChecked)})
       if (!this.state.correctionId && this.state.inspectionRound === 'ROUTINE') {
-        serviceSecondary({label: '保存并查下一间', click: () => this.controller.submitHygiene(true), night: this.night,
+        Blank().height(10)
+        serviceSecondary({label: '保存并查下一间', click: () => this.controller.submitHygiene(true), night: this.night, full: true,
           busy: this.state.busy || this.state.uploading || this.state.draftBlocked || !this.state.targetChecked || this.state.alreadyRecorded})
       }
       if (this.state.inspectionRoomId && !this.state.targetChecked && !this.state.checking && !this.state.correctionId) {
-        serviceSecondary({label: '重新查找已有评分', click: () => this.controller.loadComparison(), night: this.night, busy: this.state.busy})
+        Blank().height(10)
+        serviceSecondary({label: '重新查找已有评分', click: () => this.controller.loadComparison(), night: this.night, full: true, busy: this.state.busy})
       }
       }
       if (this.state.correctionId || this.state.inspectionRelated) {
         Blank().height(10)
-        serviceSecondary({label: '放弃当前草稿', click: () => this.controller.abandon(), night: this.night, busy: this.state.busy})
+        serviceSecondary({label: '放弃当前草稿', click: () => this.controller.abandon(), night: this.night, full: true, busy: this.state.busy})
       }
     }.width('100%').alignItems(HorizontalAlign.Start)
   }

@@ -1,4 +1,5 @@
 import { palette } from './Palette';
+import { mobilePhoneInputError } from '../services/Labels';
 
 export interface LabelArgs { text: string; night: boolean; }
 export interface FieldArgs {
@@ -11,12 +12,11 @@ export interface FieldArgs {
   multiline?: boolean;
   inputType?: InputType;
   id?: string;
-  invalidPhonePaste?: () => void;
   error?: string;
 }
 export interface DetailArgs { label: string; value: string; night: boolean; }
 export interface PrimaryArgs { label: string; click: () => void; night: boolean; page: string; busy?: boolean; uploading?: boolean; enabled?: boolean; }
-export interface SecondaryArgs { label: string; click: () => void; night: boolean; busy?: boolean; weight?: number; }
+export interface SecondaryArgs { label: string; click: () => void; night: boolean; busy?: boolean; weight?: number; full?: boolean; }
 export interface SectionArgs { title: string; night: boolean; action?: string; click?: () => void; }
 export interface EmptyArgs { message: string; night: boolean; }
 
@@ -63,15 +63,13 @@ export function serviceField($$: FieldArgs) {
         .borderRadius(4).padding(12).height(112).maxLength(1000)
     } else {
       TextInput({text: $$.value, placeholder: $$.placeholder || ''}).id($$.id || fieldInputId($$.label, $$.page)).type($$.inputType ?? InputType.Normal)
-        .inputFilter($$.inputType === InputType.PhoneNumber ? '[0-9]' : '')
-        .onChange((value: string) => $$.change($$.inputType === InputType.PhoneNumber ? value.replace(/\D/g, '').slice(0, 11) : value)).fontSize(16).fontColor(palette($$.night).ink)
+        .onChange($$.change).fontSize(16).fontColor(palette($$.night).ink)
         .placeholderColor(palette($$.night).muted).backgroundColor(palette($$.night).surface).border({width: 1, color: palette($$.night).outline})
-        .borderRadius(4).padding({left: 12, right: 12}).height(50).maxLength($$.inputType === InputType.PhoneNumber ? 11 : 150)
+        .borderRadius(4).padding({left: 12, right: 12}).height(50).maxLength(150)
         .onPaste((content: string, event: PasteEvent): void => {
-          const reject = $$.invalidPhonePaste;
-          if (reject && !/^1[3-9][0-9]{9}$/.test(content.trim())) {
+          if ($$.inputType === InputType.PhoneNumber && mobilePhoneInputError(content)) {
             event.preventDefault?.();
-            reject();
+            $$.change(content);
           }
         })
     }
@@ -90,7 +88,10 @@ export function servicePrimary($$: PrimaryArgs) {
 
 @Builder
 export function serviceSecondary($$: SecondaryArgs) {
-  Button({type: ButtonType.Normal}) { Text($$.label).fontSize(14).fontColor(palette($$.night).ink) }.layoutWeight($$.weight ?? 0).constraintSize({minHeight: 48}).padding({top: 8, bottom: 8, left: 12, right: 12}).fontColor(palette($$.night).ink).backgroundColor(palette($$.night).surface)
+  Button({type: ButtonType.Normal}) { Text($$.label).fontSize(14).fontColor(palette($$.night).ink) }
+    .width($$.full ? '100%' : undefined)
+    .layoutWeight($$.weight ?? 0).constraintSize({minHeight: 48}).padding({top: 8, bottom: 8, left: 12, right: 12})
+    .fontColor(palette($$.night).ink).backgroundColor(palette($$.night).surface)
     .border({width: 1, color: palette($$.night).outline}).borderRadius(4).enabled(!$$.busy).onClick($$.click)
 }
 

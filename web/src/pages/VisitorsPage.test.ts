@@ -229,7 +229,21 @@ it("重复在访登记只在确认新来访后重试提交", async () => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   });
-  api.get.mockResolvedValue({ items: [], total: 0 });
+  api.get.mockImplementation(async (path: string) => ({
+    items:
+      path === "/students"
+        ? [
+            {
+              id: visitor.visitedStudentId,
+              studentNo: "DEMO-01",
+              name: visitor.studentName,
+              buildingName: visitor.buildingName,
+              roomNo: visitor.roomNo,
+            },
+          ]
+        : [],
+    total: 0,
+  }));
   const duplicate = Object.assign(
     new ApiError(409, "VISITOR_DUPLICATE_CONFIRMATION_REQUIRED", "已有记录"),
     { code: "VISITOR_DUPLICATE_CONFIRMATION_REQUIRED" },
@@ -248,10 +262,33 @@ it("重复在访登记只在确认新来访后重试提交", async () => {
   const form = find(root, (n) => n.tag === "form" && n.props.class === "form")!;
   const phone = find(form, (n) => n.props.type === "tel")!;
   (phone.props["onUpdate:modelValue"] as (v: string) => void)("13800000000");
-  for (const choice of ["返回核对", "确认新来访"]) {
-    const result = (form.props.onSubmit as (e: unknown) => Promise<void>)({
+  const submit = () =>
+    (form.props.onSubmit as (e: unknown) => Promise<void>)({
       preventDefault() {},
     });
+  await submit();
+  await nextTick();
+  expect(text(form)).toContain("请输入访客姓名");
+  expect(api.post).not.toHaveBeenCalled();
+
+  for (const [max, value] of [
+    [50, visitor.visitorName],
+    [200, visitor.purpose],
+  ] as const) {
+    const input = find(
+      form,
+      (n) => n.tag === "input" && Number(n.props.maxlength) === max,
+    )!;
+    (input.props["onUpdate:modelValue"] as (v: string) => void)(value);
+  }
+  const lookup = find(form, (n) => n.props.role === "combobox")!;
+  (lookup.props.onFocus as () => void)();
+  const option = () => find(form, (n) => n.props.role === "option");
+  await vi.waitFor(() => expect(option()).toBeDefined());
+  (option()!.props.onClick as () => void)();
+
+  for (const choice of ["返回核对", "确认新来访"]) {
+    const result = submit();
     await vi.waitFor(() => expect(button(root, choice)).toBeDefined());
     click(root, choice);
     await result;

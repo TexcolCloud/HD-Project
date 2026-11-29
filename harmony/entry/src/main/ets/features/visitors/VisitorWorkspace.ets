@@ -1,10 +1,9 @@
-import { statusPrefix } from '../../services/Labels';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { call } from '@kit.TelephonyKit';
 import { DraftNotice } from "../DraftNotice";
 import { serviceLabel, serviceField, servicePrimary, serviceSecondary, serviceEmpty, serviceDetail } from '../../components/ServiceParts';
 import { Student, Building, Visitor } from '../../models/ApiModels';
-import { dateText } from '../../services/Labels';
+import { dateText, mobilePhoneInputError, statusPrefix } from '../../services/Labels';
 import { palette } from '../../components/Palette';
 import { WorkspaceHost, emptyWorkspaceHost } from '../WorkspaceHost';
 import { VisitorController, VisitorState } from './VisitorController';
@@ -52,8 +51,10 @@ export struct VisitorWorkspace {
       DraftNotice({restored: this.state.draftRestored, blocked: this.state.draftBlocked, night: this.night, onDiscard: () => this.controller.discardDraft()})
       serviceField({label: '访客姓名 *', value: this.state.visitorName, change: (v: string)  => { this.state.visitorName = v; this.controller.saveDraft(); }, placeholder: '请输入姓名', night: this.night, page: this.page})
       serviceField({label: '联系电话 *', value: this.state.visitorPhone, change: (v: string) => {
-        this.state.visitorPhone = v; this.state.phoneError = ''; this.controller.saveDraft();
-      }, invalidPhonePaste: () => { this.state.phoneError = '请输入11位手机号'; }, error: this.state.phoneError,
+        this.state.visitorPhone = v;
+        this.state.phoneError = mobilePhoneInputError(v);
+        this.controller.saveDraft();
+      }, error: this.state.phoneError,
         placeholder: '请输入11位手机号', inputType: InputType.PhoneNumber, night: this.night, page: this.page})
       serviceLabel({text: '被访学生 / 宿舍 *', night: this.night})
       Row({space: 8}) {
@@ -121,7 +122,7 @@ export struct VisitorWorkspace {
           Text('到访：' + dateText(visitor.arrivedAt)).fontSize(14).fontColor(this.muted()).width('100%')
           if (visitor.leftAt) { Text('离访：' + dateText(visitor.leftAt)).fontSize(14).fontColor(this.muted()).width('100%') }
           this.Actions({visitor: visitor})
-          Button('来访详情').id('visitor-detail-' + visitor.id).height(48).fontSize(14).fontColor(this.accent()).backgroundColor(Color.Transparent)
+          Button('来访详情').id('visitor-detail-' + visitor.id).width('100%').height(48).fontSize(14).fontColor(this.accent()).backgroundColor(Color.Transparent)
             .onClick(() => this.controller.open(visitor))
         }.padding({top: 18, bottom: 18}).width('100%').border({width: {bottom: 1}, color: this.line()})
       }, (visitor: Visitor) => visitor.id + ':' + visitor.version + ':' + String(visitor.overdue))
@@ -145,7 +146,7 @@ export struct VisitorWorkspace {
     Row({space: 8}) {
       Button($$.visitor.phone + '  查看', {type: ButtonType.Normal}).fontSize(14).fontColor(this.ink()).height(48).backgroundColor(this.soft()).borderRadius(4).layoutWeight(1).onClick(() => this.phoneActions($$.visitor))
       if ($$.visitor.status === 'VISITING') {
-        Button('登记离访', {type: ButtonType.Normal}).id('visitor-leave-' + $$.visitor.id).fontSize(14).height(48).fontColor(this.onPrimary()).backgroundColor(this.ink()).borderRadius(4)
+        Button('登记离访', {type: ButtonType.Normal}).id('visitor-leave-' + $$.visitor.id).layoutWeight(1).fontSize(14).height(48).fontColor(this.onPrimary()).backgroundColor(this.ink()).borderRadius(4)
           .enabled(!this.state.busy && !this.state.loading).onClick(() => this.controller.leave($$.visitor))
       }
     }.width('100%')

@@ -30,7 +30,7 @@ export struct TravelEfficiency {
           .fontSize(16).fontColor(palette(this.night).ink).width('100%')
         Text('根据已确认入口之间的实际通行耗时计算。').fontSize(14).lineHeight(23).fontColor(palette(this.night).muted).width('100%')
       }
-      Button(this.busy ? '正在读取…' : '更新通行分析').height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.busy).onClick(() => this.load())
+      Button(this.busy ? '正在读取…' : '更新通行分析').width('100%').height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.busy).onClick(() => this.load())
     }.width('100%').padding({top: 16, bottom: 16}).alignItems(HorizontalAlign.Start).border({width: {top: 1}, color: palette(this.night).line}).margin({top: 16, bottom: 16})
   }
 }

@@ -101,7 +101,7 @@ export struct MobilityPage {
   }
   @Builder
   private Action($$: MobilityActionArgs) {
-    Button($$.label, {type: ButtonType.Normal}).id($$.id).height(48).fontSize(14).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface)
+    Button($$.label, {type: ButtonType.Normal}).id($$.id).width('100%').height(48).fontSize(14).fontColor(palette(this.night).ink).backgroundColor(palette(this.night).surface)
       .border({width: 1, color: palette(this.night).outline}).borderRadius(4).enabled(!this.snapshot.busy).onClick($$.run)
   }
   build() {
@@ -147,7 +147,8 @@ export struct MobilityPage {
       if (this.snapshot.ownsSource) { this.Action({label: '结束本次出行', id: 'mobility-end', run: () => this.controller.action('end')}) }
       if (this.snapshot.view?.session?.state === 'ACTIVE' && !this.snapshot.ownsSource) {
         Text('该账号有其他来源正在发布位置。接管会使旧来源失效，不会增加在线宿管人数。').fontSize(14).lineHeight(22).fontColor(palette(this.night).muted).width('100%')
-        Button('确认在本机接管').id('mobility-takeover').height(48).fontColor(palette(this.night).accent).backgroundColor(palette(this.night).surface)
+        Button('确认在本机接管', {type: ButtonType.Normal}).id('mobility-takeover').width('100%').height(48).fontColor(palette(this.night).accent).backgroundColor(palette(this.night).surface)
+          .border({width: 1, color: palette(this.night).outline}).borderRadius(4)
           .enabled(this.consent && !this.snapshot.busy).onClick(() => this.controller.start(this.backgroundRequested, true))
       }
       Text('确认当前位置').fontSize(18).fontColor(palette(this.night).ink).width('100%').margin({top: 12})

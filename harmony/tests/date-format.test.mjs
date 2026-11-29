@@ -6,7 +6,7 @@ import { stripTypeScriptTypes } from 'node:module';
 // Labels.ets is pure TypeScript. Exercise its actual source without a UI/mock copy.
 process.env.TZ = 'UTC';
 const source = (await readFile(new URL('../entry/src/main/ets/services/Labels.ets', import.meta.url), 'utf8')).replace(/^import .*;\s*/gm, '');
-const { suggestedVisitEnd, dateText, inspectionTimestamp, beijingClock, visitWindowRange, availabilityTimestamp, appointment, isMobileNumber } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
+const { suggestedVisitEnd, dateText, inspectionTimestamp, beijingClock, visitWindowRange, availabilityTimestamp, appointment, isMobileNumber, mobilePhoneError, mobilePhoneInputError, daysAgo } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
 
 test('student appointment distinguishes confirmed, expired, unconfirmed and historical windows', () => {
   const order = {status: 'PROCESSING', visitRequired: true, windowConfirmed: true, windowStart: '2026-11-19T06:00:00Z', windowEnd: '2026-11-19T08:00:00Z'};
@@ -20,6 +20,15 @@ test('student appointment distinguishes confirmed, expired, unconfirmed and hist
 
 test('contact numbers accept eleven trimmed ASCII digits and reject short, long or mixed pasted numbers', () => {
   assert.equal(isMobileNumber(' 13800000000 '), true);
+  assert.equal(mobilePhoneError(' 13800000000 '), '');
+  assert.equal(mobilePhoneError('138000000000'), '手机号超过11位（已输入12位）');
+  assert.equal(mobilePhoneInputError('1380000'), '');
+  assert.equal(mobilePhoneInputError('12345678901'), '手机号格式有误，须以13–19开头');
+  assert.equal(mobilePhoneError('', '请输入访客联系电话'), '请输入访客联系电话');
+  assert.equal(mobilePhoneError('138-0000'), '手机号仅支持输入纯数字');
+  assert.equal(mobilePhoneError('1380000'), '手机号不足11位（已输入7位）');
+  assert.equal(mobilePhoneError('12345678901'), '手机号格式有误，须以13–19开头');
+  assert.equal(daysAgo(1, Date.parse('2026-11-07T02:00:00Z')), '2026-11-06');
   for (const value of ['', '00000000000', '12345678901', '1380000000', '138000000000', '138 00000000', '１３８００００００００']) assert.equal(isMobileNumber(value), false);
 });
 

@@ -28,7 +28,7 @@ async function controller(Api, effects = {}, photos = {}) {
     {
       Api,
       ReadScope,
-      isMobileNumber: (await load('services/Labels.ets')).isMobileNumber,
+      ...(await load('services/Labels.ets')),
       util: { generateRandomUUID: () => "key" },
       SubmissionKeys: class {
         clear() {}
@@ -69,7 +69,7 @@ test('a confirmed duplicate visitor challenge can advance with a new request sig
   const { ReadScope } = await load('features/ReadScope.ets', { Api });
   const { SubmissionKeys } = await load('services/SubmissionKeys.ets');
   const { LocalDrafts } = await load('services/LocalDrafts.ets');
-  const { VisitorController } = await load('features/visitors/VisitorController.ets', { Api, ReadScope, SubmissionKeys, isMobileNumber: (await load('services/Labels.ets')).isMobileNumber, util: {generateRandomUUID: () => 'key'} });
+  const { VisitorController } = await load('features/visitors/VisitorController.ets', { Api, ReadScope, SubmissionKeys, ...(await load('services/Labels.ets')), util: {generateRandomUUID: () => 'key'} });
   const data = new Map();
   const drafts = new LocalDrafts({get: key => data.get(key) || '', put: (key, value) => data.set(key, value), remove: key => data.delete(key)}, 'server', 'user');
   const host = {setError() {}, flash() {}, navigate() {}, confirm: async () => true, fail: e => { throw e; }};

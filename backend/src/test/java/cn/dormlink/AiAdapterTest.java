@@ -439,7 +439,7 @@ class AiAdapterTest {
                 JSON.writeValueAsString(
                         Map.of(
                                 "summary",
-                                "当前范围无未结事项。",
+                                "负责人需要核对当前楼栋的未结事项。",
                                 "findings",
                                 List.of(),
                                 "suggestedActions",
@@ -468,7 +468,17 @@ class AiAdapterTest {
         var response =
                 post("/ai/manager/brief", Map.of("consentToExternalAnalysis", true), manager);
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
-        assertThat(JSON.readTree(response.body()).path("data").path("evidence").size()).isZero();
+        var evidence = JSON.readTree(response.body()).path("data").path("evidence");
+        assertThat(evidence).hasSize(2);
+        for (var item : evidence) {
+            assertThat(
+                            db.one(
+                                            "SELECT building_name FROM repair_order WHERE id=?",
+                                            item.path("orderId").asText())
+                                    .get("buildingName"))
+                    .isEqualTo("B栋");
+        }
+        assertThat(evidence.toString()).doesNotContain("\"orderId\":\"999\"");
         assertThat(CAPTURE.get()).doesNotContain("洗手台下方管道漏水", "13800000001", "陈同学");
     }
 

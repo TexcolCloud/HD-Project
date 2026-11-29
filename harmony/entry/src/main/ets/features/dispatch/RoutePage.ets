@@ -103,7 +103,7 @@ export struct RoutePage {
   }
   build() {
     Column({space: 0}) {
-      Button('定位与扫码校准', {type: ButtonType.Normal}).height(48).fontSize(14).fontColor(palette(this.night).ink)
+      Button('定位与扫码校准', {type: ButtonType.Normal}).width('100%').height(48).fontSize(14).fontColor(palette(this.night).ink)
         .backgroundColor(palette(this.night).surface).border({width: 1, color: palette(this.night).outline})
         .borderRadius(4).margin({bottom: 8}).onClick(this.onCalibrate)
       Text('到场后可开始处理并提交完工结果。').fontSize(14).lineHeight(23)
@@ -116,7 +116,7 @@ export struct RoutePage {
       if (this.notice) {
         Column({space: 8}) {
           Text(this.notice).id('route-change-notice').fontSize(14).lineHeight(23).fontColor(palette(this.night).ink).width('100%')
-          Button('已了解本次变化').fontSize(14).height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).onClick(() => this.controller.dismissNotice())
+          Button('已了解本次变化').width('100%').fontSize(14).height(48).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).onClick(() => this.controller.dismissNotice())
         }.width('100%').padding(14).backgroundColor(palette(this.night).soft).borderRadius(4).margin({bottom: 14})
       }
       if (this.loading) { LoadingProgress().width(24).height(24).color(palette(this.night).accent).margin({bottom: 12}) }
@@ -149,7 +149,7 @@ export struct RoutePage {
               onChange: (value: string) => this.blockReason = value})
             Button('确认受阻', {type: ButtonType.Normal}).id('route-block-submit').height(48).width('100%').fontColor(palette(this.night).onPrimary).backgroundColor(palette(this.night).ink)
               .borderRadius(4).enabled(!this.busy && !!this.blockReason.trim()).onClick(() => this.submitBlock())
-            Button('取消').height(48).fontColor(palette(this.night).muted).backgroundColor(Color.Transparent).onClick(() => this.blockedTask = null)
+            Button('取消').width('100%').height(48).fontColor(palette(this.night).muted).backgroundColor(Color.Transparent).onClick(() => this.blockedTask = null)
           }.width('100%').padding(16).backgroundColor(palette(this.night).soft).borderRadius(4).margin({bottom: 16})
         }
         if (this.current()) { this.Card({task: this.current(), kind: '当前现场', canDepart: false}) }
@@ -168,7 +168,7 @@ export struct RoutePage {
             Column({space: 8}) {
               Text(item.task.buildingName + ' ' + item.task.roomNo + ' · ' + item.task.title).fontSize(16).fontColor(palette(this.night).ink).width('100%')
               Text(item.reason + ' · 候选 ' + item.candidateCount + ' 人').fontSize(14).lineHeight(22).fontColor(palette(this.night).muted).width('100%')
-              Button('查看工单 →').height(48).fontSize(14).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.offline).onClick(() => this.open(item.task))
+              Button('查看工单 →').width('100%').height(48).fontSize(14).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.offline).onClick(() => this.open(item.task))
             }.width('100%').alignItems(HorizontalAlign.Start).padding(14).border({width: 1, color: palette(this.night).line}).borderRadius(4).margin({bottom: 10})
           }, (item: DispatchUnassigned) => item.task.orderId + ':' + this.board?.revision)
         }

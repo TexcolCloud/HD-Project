@@ -15,6 +15,19 @@ export function statusLabel(value: string): string {
 export function isMobileNumber(value: string): boolean {
   return /^1[3-9][0-9]{9}$/.test(value.trim());
 }
+export function mobilePhoneError(value: string, emptyLabel: string = '请输入手机号'): string {
+  const raw = value.trim();
+  if (!raw) return emptyLabel;
+  if (/[^\d]/.test(raw)) return '手机号仅支持输入纯数字';
+  if (raw.length < 11) return '手机号不足11位（已输入' + raw.length + '位）';
+  if (raw.length > 11) return '手机号超过11位（已输入' + raw.length + '位）';
+  if (!isMobileNumber(raw)) return '手机号格式有误，须以13–19开头';
+  return '';
+}
+export function mobilePhoneInputError(value: string): string {
+  const raw = value.trim();
+  return /\D/.test(raw) || raw.length >= 11 ? mobilePhoneError(raw) : '';
+}
 export function categoryLabel(value: string): string {
   switch (value) {
     case 'UTILITIES': return '水电';
@@ -56,6 +69,11 @@ export function dateText(value: string): string {
 }
 export function today(): string {
   const d = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+}
+
+export function daysAgo(days: number, now: number = Date.now()): string {
+  const d = new Date(now + 8 * 60 * 60 * 1000 - days * 86400000);
   return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
 }
 
