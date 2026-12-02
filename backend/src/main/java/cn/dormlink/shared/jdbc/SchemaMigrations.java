@@ -67,15 +67,21 @@ public class SchemaMigrations implements InitializingBean {
     }
 
     private void apply(Connection connection, Migration migration) throws Exception {
-        String script = migration.resource().getContentAsString(StandardCharsets.UTF_8);
+        String script =
+                migration
+                        .resource()
+                        .getContentAsString(StandardCharsets.UTF_8)
+                        .replace("\r\n", "\n");
         String checksum = Digests.sha256(script);
+        String crlfChecksum = Digests.sha256(script.replace("\n", "\r\n"));
         try (var find =
                 connection.prepareStatement(
                         "SELECT checksum FROM schema_migration WHERE version=?")) {
             find.setInt(1, migration.version());
             try (var row = find.executeQuery()) {
                 if (row.next()) {
-                    if (!checksum.equals(row.getString(1))) {
+                    String recorded = row.getString(1);
+                    if (!checksum.equals(recorded) && !crlfChecksum.equals(recorded)) {
                         throw new IllegalStateException(
                                 "Applied migration V" + migration.version() + " checksum changed");
                     }

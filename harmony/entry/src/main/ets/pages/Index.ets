@@ -72,6 +72,7 @@ struct Index {
   @State loginPhoneError: string = "";
   @State password: string = "";
   @State loginIdentifier: string = "USERNAME";
+  @State activationSignIn: boolean = false;
   @State recoverEntry: boolean = false;
   @State displayedRecoveryCode: string = "";
   @State accountMessage: string = "";
@@ -200,6 +201,7 @@ struct Index {
     this.password = "";
     this.oldPassword = "";
     this.newPassword = "";
+    this.activationSignIn = false;
     this.recoverEntry = false;
     this.displayedRecoveryCode = "";
     this.accountMessage = "";
@@ -393,6 +395,10 @@ struct Index {
       if (!this.busy) this.exitAccount("recover");
       return true;
     }
+    if (!this.user && this.activationSignIn) {
+      if (!this.busy) this.setLoginMode("USERNAME", false);
+      return true;
+    }
     if (!this.user) return false;
     if (this.repairState.busy || this.serviceState.busy || this.hygieneState.busy || this.visitorState.busy || this.busy) return true;
     if (this.popPage()) return true;
@@ -517,10 +523,12 @@ struct Index {
     return this.submissionKeys.reserve(scope, JSON.stringify(body));
   }
 
-  private setLoginMode(identifier: string): void {
+  private setLoginMode(identifier: string, activate: boolean = false): void {
     if (this.busy) return;
-    this.loginIdentifier = identifier;
-    this.loginPhoneError = identifier === 'PHONE' ? mobilePhoneInputError(this.loginPhone) : '';
+    if (this.activationSignIn !== activate) this.password = "";
+    this.activationSignIn = activate;
+    this.loginIdentifier = activate ? 'USERNAME' : identifier;
+    this.loginPhoneError = !activate && identifier === 'PHONE' ? mobilePhoneInputError(this.loginPhone) : '';
     this.error = "";
   }
 
@@ -538,6 +546,7 @@ struct Index {
     if (this.busy) return;
     this.error = "";
     this.password = "";
+    this.activationSignIn = false;
     try {
       Api.base = Api.normalizeBase(this.server);
       this.recoverEntry = true;
@@ -592,12 +601,13 @@ struct Index {
       return;
     }
     if (!this.password) {
-      this.error = "请输入登录密码";
+      this.error = this.activationSignIn ? "请输入学校发放的临时密码" : "请输入登录密码";
       return;
     }
     this.busy = true;
     try {
       Api.base = Api.normalizeBase(this.server);
+      const activating = this.activationSignIn;
       const request: LoginRequest = {
         username: identifier,
         password: this.password,
@@ -611,9 +621,10 @@ struct Index {
       if (!result.token) throw new ApiError("未获得移动端会话，请联系管理员");
       Api.token = result.token;
       epoch = Api.epoch;
+      this.activationSignIn = false;
       this.user = result.user;
       if (result.user.mustChangePassword) {
-        this.page = "password";
+        this.page = activating && !result.user.phoneMasked ? "activate" : "password";
         await this.saveSettings();
         return;
       }
@@ -633,8 +644,18 @@ struct Index {
       }, (error: Error): void => { if ((error as ApiError).status === 401) this.fail(error); });
       this.home.initialize(result.user);
       this.hygiene.manager = this.home.manager;
+      if (activating && !result.user.phoneMasked) {
+        this.navigation.reset("profile");
+        this.navigation.enter("account", "profile", 0);
+        this.hasPrevious = true;
+        this.page = "account";
+        await this.saveSettings();
+        this.flash("初始密码已生效，请绑定登录手机号");
+        return;
+      }
       this.page = "home";
       await this.saveSettings();
+      if (activating) this.flash("该账号已完成激活并绑定手机号");
       Api.assertCurrent(epoch);
       await this.home.loadHome();
     } catch (error) {
@@ -746,20 +767,25 @@ struct Index {
   private Login() {
     Column({space: 0}) {
       Text('寓见').fontFamily('DormSerif').fontWeight(FontWeight.Medium).fontSize(28).fontColor(this.ink()).width('100%')
-      Text('登录').fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.ink())
-        .width('100%').margin({top: 32, bottom: 24})
-      Row({space: 8}) {
-        Button('账号', {type: ButtonType.Normal}).id('login-account-mode').layoutWeight(1).height(48).fontSize(15).borderRadius(4)
-          .backgroundColor(this.loginIdentifier === 'USERNAME' ? this.ink() : this.surface())
-          .fontColor(this.loginIdentifier === 'USERNAME' ? this.onPrimary() : this.ink())
-          .border({width: 1, color: this.loginIdentifier === 'USERNAME' ? this.ink() : palette(this.night).outline})
-          .enabled(!this.busy).onClick(() => this.setLoginMode('USERNAME'))
-        Button('手机号', {type: ButtonType.Normal}).id('login-phone-mode').layoutWeight(1).height(48).fontSize(15).borderRadius(4)
-          .backgroundColor(this.loginIdentifier === 'PHONE' ? this.ink() : this.surface())
-          .fontColor(this.loginIdentifier === 'PHONE' ? this.onPrimary() : this.ink())
-          .border({width: 1, color: this.loginIdentifier === 'PHONE' ? this.ink() : palette(this.night).outline})
-          .enabled(!this.busy).onClick(() => this.setLoginMode('PHONE'))
-      }.width('100%').margin({bottom: 22})
+      Text(this.activationSignIn ? '账号激活' : '登录').fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.ink())
+        .width('100%').margin({top: 32, bottom: this.activationSignIn ? 8 : 24})
+      if (this.activationSignIn) {
+        Text('输入学校发放的账号与临时密码，验证手机号并完成激活。')
+          .fontSize(14).fontColor(this.muted()).lineHeight(21).width('100%').margin({bottom: 20})
+      } else {
+        Row({space: 8}) {
+          Button('账号', {type: ButtonType.Normal}).id('login-account-mode').layoutWeight(1).height(48).fontSize(15).borderRadius(4)
+            .backgroundColor(this.loginIdentifier === 'USERNAME' ? this.ink() : this.surface())
+            .fontColor(this.loginIdentifier === 'USERNAME' ? this.onPrimary() : this.ink())
+            .border({width: 1, color: this.loginIdentifier === 'USERNAME' ? this.ink() : palette(this.night).outline})
+            .enabled(!this.busy).onClick(() => this.setLoginMode('USERNAME', false))
+          Button('手机号', {type: ButtonType.Normal}).id('login-phone-mode').layoutWeight(1).height(48).fontSize(15).borderRadius(4)
+            .backgroundColor(this.loginIdentifier === 'PHONE' ? this.ink() : this.surface())
+            .fontColor(this.loginIdentifier === 'PHONE' ? this.onPrimary() : this.ink())
+            .border({width: 1, color: this.loginIdentifier === 'PHONE' ? this.ink() : palette(this.night).outline})
+            .enabled(!this.busy).onClick(() => this.setLoginMode('PHONE', false))
+        }.width('100%').margin({bottom: 22})
+      }
       serviceLabel({text: this.loginIdentifier === 'PHONE' ? '手机号' : '账号', night: this.night})
       TextInput({text: this.loginIdentifier === 'PHONE' ? this.loginPhone : this.username,
         placeholder: this.loginIdentifier === 'PHONE' ? '请输入11位已绑定手机号' : '请输入学校提供的账号'})
@@ -776,18 +802,22 @@ struct Index {
       if (this.loginIdentifier === 'PHONE' && this.loginPhoneError) {
         Text(this.loginPhoneError).fontSize(14).fontColor(palette(this.night).danger).width('100%').margin({bottom: 16})
       }
-      serviceLabel({text: '密码', night: this.night})
-      TextInput({text: this.password, placeholder: '请输入登录密码'}).id('login-password').type(InputType.Password)
+      serviceLabel({text: this.activationSignIn ? '临时密码' : '密码', night: this.night})
+      TextInput({text: this.password, placeholder: this.activationSignIn ? '请输入学校发放的临时密码' : '请输入登录密码'}).id('login-password').type(InputType.Password)
         .enterKeyType(EnterKeyType.Go).onSubmit(() => this.login())
         .onChange((value: string) => { this.password = value; this.error = ''; }).height(52).fontSize(16).fontColor(this.ink())
         .placeholderColor(this.muted()).backgroundColor(this.surface()).border({width: 1, color: palette(this.night).outline})
         .borderRadius(4).margin({top: 8, bottom: 28}).maxLength(100)
-      Button(this.busy ? '正在验证…' : '登录', {type: ButtonType.Normal}).id('login-submit').width('100%').height(52).fontSize(16)
+      Button(this.busy ? '正在验证…' : this.activationSignIn ? '验证并激活' : '登录', {type: ButtonType.Normal}).id('login-submit').width('100%').height(52).fontSize(16)
         .backgroundColor(this.ink()).fontColor(this.onPrimary()).borderRadius(4).enabled(!this.busy).onClick(() => this.login())
       Row() {
-        Button('忘记密码').id('login-recover').layoutWeight(1).height(48).fontSize(14).fontColor(this.ink())
-          .backgroundColor(Color.Transparent).enabled(!this.busy).onClick(() => this.openRecovery())
-        Button(this.night ? '日间' : '夜间').layoutWeight(1).height(48).fontSize(14).fontColor(this.ink())
+        Button(this.activationSignIn ? '返回登录' : '账号激活', {type: ButtonType.Normal}).id('login-activate').layoutWeight(1).height(48).fontSize(14).fontColor(this.ink())
+          .backgroundColor(Color.Transparent).enabled(!this.busy).onClick(() => this.setLoginMode('USERNAME', !this.activationSignIn))
+        if (!this.activationSignIn) {
+          Button('忘记密码', {type: ButtonType.Normal}).id('login-recover').layoutWeight(1).height(48).fontSize(14).fontColor(this.ink())
+            .backgroundColor(Color.Transparent).enabled(!this.busy).onClick(() => this.openRecovery())
+        }
+        Button(this.night ? '日间' : '夜间', {type: ButtonType.Normal}).layoutWeight(1).height(48).fontSize(14).fontColor(this.ink())
           .backgroundColor(Color.Transparent).onClick(() => { this.night = !this.night; this.syncSystemBars(); this.saveSettings(); })
       }.width('100%').margin({top: 12})
       Button(this.showServer ? '收起服务连接设置' : '服务连接设置').width('100%').fontSize(14).fontColor(this.muted())
