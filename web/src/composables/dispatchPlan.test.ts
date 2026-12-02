@@ -5,8 +5,8 @@ import {
   describeDispatchChanges,
   currentDispatchTask,
   changedDispatchOrders,
+  dispatchPositionFields,
 } from "./dispatchPlan";
-import { dispatchPositionFields } from "./dispatchPlan";
 
 it("只修改接单时段不重新确认位置，未知楼层必须由本人补充", () => {
   expect(dispatchPositionFields("b", "", false)).toEqual({});
@@ -19,6 +19,19 @@ it("只修改接单时段不重新确认位置，未知楼层必须由本人补�
     positionBuildingId: null,
     positionFloorNo: null,
   });
+});
+
+it("出入口可以保存为 0 层，并保留楼层格式和下限校验", () => {
+  expect(dispatchPositionFields("b", 0, true)).toEqual({
+    positionBuildingId: "b",
+    positionFloorNo: 0,
+  });
+  expect(dispatchPositionFields("b", 0, false)).toEqual({});
+  for (const invalid of [-1, 0.5, "null", ""]) {
+    expect(() => dispatchPositionFields("b", invalid, true)).toThrow(
+      "请确认当前楼层",
+    );
+  }
 });
 
 it("较旧计划迟到时保留当前新版本与路线变更说明", () => {

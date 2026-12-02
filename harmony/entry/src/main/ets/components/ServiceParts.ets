@@ -2,6 +2,7 @@ import { palette } from './Palette';
 import { mobilePhoneInputError } from '../services/Labels';
 
 export interface LabelArgs { text: string; night: boolean; }
+interface UrgentBadgeArgs { night: boolean; }
 export interface FieldArgs {
   label: string;
   value: string;
@@ -52,6 +53,13 @@ export function repairStatusColor(status: string, night: boolean): string {
 // Keep dynamic content, theme and button state in the same reference parameter.
 @Builder
 export function serviceLabel($$: LabelArgs) { Text($$.text).fontSize(16).fontColor(palette($$.night).ink).fontWeight(FontWeight.Medium).width('100%') }
+
+@Builder
+export function serviceUrgentBadge($$: UrgentBadgeArgs) {
+  Text('▲ 加急').fontSize(14).fontWeight(FontWeight.Medium).fontColor(palette($$.night).danger)
+    .padding({left: 8, right: 8, top: 3, bottom: 3}).backgroundColor(palette($$.night).soft)
+    .border({width: 1, color: palette($$.night).danger}).borderRadius(12)
+}
 
 @Builder
 export function serviceField($$: FieldArgs) {

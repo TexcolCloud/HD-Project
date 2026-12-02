@@ -16,6 +16,7 @@ import java.util.*;
 
 @Service
 class DispatchPresence {
+    private static final long DEFAULT_SHIFT_SECONDS = 8 * 3600;
     final Db db;
     final AuthService auth;
     final BusinessSupport ops;
@@ -63,7 +64,17 @@ class DispatchPresence {
                 id,
                 first == null ? null : first.get("buildingId"),
                 first == null ? null : 1,
-                Timestamp.from(Instant.now().plusSeconds(28800)));
+                Timestamp.from(Instant.now().plusSeconds(DEFAULT_SHIFT_SECONDS)));
+    }
+
+    void renewExpiredShiftIfAccepting(String userId, Instant now) {
+        db.update(
+                "UPDATE dispatch_manager SET available_until=?,version=version+1 WHERE user_id=?"
+                        + " AND accepting_new_tasks=TRUE AND available_until IS NOT NULL"
+                        + " AND available_until<=?",
+                Timestamp.from(now.plusSeconds(DEFAULT_SHIFT_SECONDS)),
+                userId,
+                Timestamp.from(now));
     }
 
     Map<String, Object> manager(String id) {
@@ -131,16 +142,20 @@ class DispatchPresence {
         var a = auth.current();
         a.requireManager();
         db.one("SELECT id FROM sys_user WHERE id=? FOR UPDATE", a.id());
-        boolean wasOnline = online(a.id(), Instant.now());
+        Instant now = Instant.now();
+        boolean wasOnline = online(a.id(), now);
         ensureManager(a.id());
+        if (!wasOnline) {
+            renewExpiredShiftIfAccepting(a.id(), now);
+        }
         int affected =
                 db.update(
                         "UPDATE auth_session SET last_seen_at=? WHERE id=? AND user_id=? AND"
                                 + " revoked_at IS NULL AND expires_at>?",
-                        Timestamp.from(Instant.now()),
+                        Timestamp.from(now),
                         sessionId,
                         a.id(),
-                        Timestamp.from(Instant.now()));
+                        Timestamp.from(now));
         if (affected != 1) {
             throw new ApiException(401, "SESSION_EXPIRED", "会话已过期，请重新登录");
         }
@@ -173,7 +188,7 @@ class DispatchPresence {
                                 target);
                 floor =
                         Inputs.integer(
-                                b, "positionFloorNo", 1, (int) Db.number(location, "floorCount"));
+                                b, "positionFloorNo", 0, (int) Db.number(location, "floorCount"));
                 updated = Timestamp.from(Instant.now());
             }
         }

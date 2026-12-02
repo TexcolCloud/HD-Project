@@ -92,7 +92,7 @@ schemas['RepairRequest']['properties'].update(obj({'windowStart?':'string?','win
 schemas.update({
  'DispatchTaskState':enum('RECOMMENDED','ASSIGNED','EN_ROUTE','ON_SITE','BLOCKED'),
  'DispatchManager':obj(dict(userId='string',displayName='string',online='boolean',acceptingNewTasks='boolean',buildingIds='string[]',positionBuildingId='string?',positionBuildingName='string?',positionFloorNo='integer?',positionUpdatedAt='string?',availableUntil='string?',version='integer')),
- 'DispatchTask':obj(dict(orderId='string',orderNo='string',title='string',description='string',buildingId='string',buildingName='string',roomId='string',roomNo='string',floorNo='integer',priority='Priority',repairStatus='RepairStatus',handlerUserId='string?',managerUserId='string?',state='DispatchTaskState',sequence='integer',locked='boolean',estimatedArrival='string?',estimatedFinish='string?',travelMinutes='integer',serviceMinutes='integer',windowStart='string?',windowEnd='string?',windowConfirmed='boolean',version='integer',orderVersion='integer',reason='string')),
+ 'DispatchTask':obj(dict(orderId='string',orderNo='string',title='string',description='string',buildingId='string',buildingName='string',roomId='string',roomNo='string',floorNo='integer',priority='Priority',repairStatus='RepairStatus',handlerUserId='string?',managerUserId='string?',state='DispatchTaskState',sequence='integer',locked='boolean',estimatedArrival='string?',estimatedFinish='string?',travelMinutes='integer',serviceMinutes='integer',windowStart='string?',windowEnd='string?',windowConfirmed='boolean',version='integer',orderVersion='integer',reason='string',**{'urgentReason?':'string'})),
  'DispatchRoute':obj(dict(manager='DispatchManager',tasks='DispatchTask[]',travelMinutes='integer',waitingMinutes='integer',workloadMinutes='integer')),
  'DispatchUnassigned':obj(dict(task='DispatchTask',reasonCode='string',reason='string',candidateCount='integer')),
  'DispatchMetrics':obj(dict(totalTasks='integer',assignedCount='integer',unassignedCount='integer',travelMinutes='integer',baselineTravelMinutes='integer',maxWorkloadMinutes='integer')),
@@ -199,6 +199,8 @@ for path in ('/auth/csrf','/auth/login','/auth/password-recovery/challenges','/a
 for path, entity, req in [('buildings','Building',None),('rooms','Room','RoomRequest'),('students','Student','StudentRequest'),('repairs','Repair','RepairRequest'),('visitors','Visitor','VisitorRequest'),('hygiene-inspections','Hygiene','HygieneRequest')]:
     add('/'+path,'get',entity+'Page',page=True);add('/'+path+'/{id}','get',entity);add('/'+path,'post',entity,req or obj({'code':'string','name':'string','floorCount':'integer','enabled?':'boolean'}))
     if path!='repairs': add('/'+path+'/{id}','patch',entity,req or obj({'code':'string','name':'string','floorCount':'integer','enabled?':'boolean','expectedVersion':'integer'}))
+paths['/repairs']['get']['parameters'].append(
+    {'name':'priority','in':'query','required':False,'schema':kind('Priority')})
 add('/residences','get','ResidencePage',page=True);add('/me/residences','get','ResidencePage',page=True);add('/me/room','get','Room');add('/me/hygiene-inspections','get','HygienePage',page=True)
 paths['/me/room']['get']['responses']['200']['content']['application/json']['schema']=obj(dict(data='Room?',traceId='string'))
 add('/residences/check-in','post','Residence',obj({'studentId':'string','roomId':'string','checkedInAt?':'string'}))

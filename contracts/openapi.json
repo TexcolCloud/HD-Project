@@ -1913,6 +1913,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Priority"
+            }
           }
         ]
       },
@@ -9579,6 +9587,9 @@
             "type": "integer"
           },
           "reason": {
+            "type": "string"
+          },
+          "urgentReason": {
             "type": "string"
           }
         },

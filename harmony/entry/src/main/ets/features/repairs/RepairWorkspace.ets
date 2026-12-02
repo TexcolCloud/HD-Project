@@ -1,6 +1,6 @@
 import { TaskTransfer } from "../dispatch/TaskTransfer";
 import { DraftNotice } from "../DraftNotice";
-import { serviceLabel, serviceField, servicePrimary, serviceSecondary, serviceSection, serviceEmpty, serviceDetail, repairStatusColor } from '../../components/ServiceParts';
+import { serviceLabel, serviceField, servicePrimary, serviceSecondary, serviceSection, serviceEmpty, serviceDetail, repairStatusColor, serviceUrgentBadge } from '../../components/ServiceParts';
 import { User, Room, Repair, RepairEvent, FileAsset } from '../../models/ApiModels';
 import { statusLabel, categoryLabel, actionLabel, dateText, appointment, statusPrefix, mobilePhoneInputError } from '../../services/Labels';
 import { palette } from '../../components/Palette';
@@ -47,12 +47,17 @@ export struct RepairWorkspace {
   @Builder
   private RepairCard($$: RepairCardArgs) {
     Column({space: 10}) {
-      Row() {
+      Row({space: 8}) {
         Text($$.order.orderNo).fontSize(14).fontColor(this.muted()).layoutWeight(1)
+        if ($$.order.priority === 'URGENT') { serviceUrgentBadge({night: this.night}) }
         Text(statusPrefix($$.order.status) + statusLabel($$.order.status)).fontSize(14).fontColor(repairStatusColor($$.order.status, this.night)).padding({left: 8, right: 8, top: 3, bottom: 3})
           .backgroundColor(this.soft()).borderRadius(3)
       }.width('100%')
       Text($$.order.title).fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.ink()).width('100%')
+      if ($$.order.urgentReason) {
+        Text('加急原因：' + $$.order.urgentReason).fontSize(14).fontColor(palette(this.night).danger)
+          .maxLines(1).textOverflow({overflow: TextOverflow.Ellipsis}).width('100%')
+      }
       Text($$.order.buildingName + ' ' + $$.order.roomNo + ' · ' + categoryLabel($$.order.category)).fontSize(14).fontColor(this.muted()).width('100%')
       if (!this.manager()) {
         Text(appointment($$.order).label + (appointment($$.order).window ? ' · ' + appointment($$.order).window : ''))
@@ -115,10 +120,10 @@ export struct RepairWorkspace {
         }
       }.padding({top: 16, bottom: 16}).width('100%').alignItems(HorizontalAlign.Start).border({width: {top: 1}, color: this.line()}).margin({bottom: 24})
       serviceLabel({text: '紧急程度', night: this.night})
-      Select([{value: '一般'}, {value: '较急'}]).selected(this.state.repairPriority === 'URGENT' ? 1 : 0).value(this.state.repairPriority === 'URGENT' ? '较急' : '一般').width('100%').height(50)
+      Select([{value: '一般'}, {value: '加急'}]).selected(this.state.repairPriority === 'URGENT' ? 1 : 0).value(this.state.repairPriority === 'URGENT' ? '加急' : '一般').width('100%').height(50)
         .fontColor(this.ink()).backgroundColor(this.surface()).border({width: 1, color: palette(this.night).outline}).borderRadius(4)
-        .optionBgColor(palette(this.night).surface).optionFontColor(palette(this.night).ink).onSelect((index: number) => { this.state.repairPriority = index === 1 ? 'URGENT' : 'NORMAL'; this.controller.saveDraft(); }).margin({top: 8, bottom: 20})
-      if (this.state.repairPriority === 'URGENT') { serviceField({label: '较急原因 *', value: this.state.repairUrgentReason, change: (v: string)  => { this.state.repairUrgentReason = v; this.controller.saveDraft(); }, placeholder: '说明需要优先处理的情况', multiline: true, night: this.night, page: this.page}) }
+        .optionBgColor(palette(this.night).surface).optionFontColor(palette(this.night).ink).onSelect((index: number) => this.controller.setPriority(index === 1 ? 'URGENT' : 'NORMAL')).margin({top: 8, bottom: 20})
+      if (this.state.repairPriority === 'URGENT') { serviceField({label: '加急原因 *', value: this.state.repairUrgentReason, change: (v: string)  => { this.state.repairUrgentReason = v; this.controller.saveDraft(); }, placeholder: '请说明加急原因', multiline: true, night: this.night, page: this.page}) }
       serviceField({label: '联系人 *', value: this.state.contactName, change: (v: string)  => { this.state.contactName = v; this.controller.saveDraft(); }, placeholder: '方便宿管联系的姓名', night: this.night, page: this.page})
       serviceField({label: '联系电话 *', value: this.state.contactPhone, change: (v: string) => {
         this.state.contactPhone = v;
@@ -149,6 +154,15 @@ export struct RepairWorkspace {
         .optionBgColor(palette(this.night).surface).optionFontColor(palette(this.night).ink).onSelect((index: number) => {
           this.state.repairFilter = ['', 'SUBMITTED', 'ACCEPTED', 'PROCESSING', 'PENDING_CONFIRMATION', 'COMPLETED', 'CANCELLED', 'REJECTED'][index];
           this.state.repairPage = 1; this.controller.loadRepairs();
+        }).margin({bottom: 12})
+      Select([{value: '全部紧急程度'}, {value: '加急'}, {value: '一般'}])
+        .selected(['', 'URGENT', 'NORMAL'].indexOf(this.state.repairPriorityFilter))
+        .value(this.state.repairPriorityFilter === 'URGENT' ? '加急' : this.state.repairPriorityFilter === 'NORMAL' ? '一般' : '全部紧急程度')
+        .accessibilityText('按紧急程度筛选').border({width: 1, color: palette(this.night).outline}).height(48).width('100%')
+        .backgroundColor(this.surface()).fontColor(this.ink()).borderRadius(4)
+        .optionBgColor(palette(this.night).surface).optionFontColor(palette(this.night).ink).onSelect((index: number) => {
+          this.state.repairPriorityFilter = ['', 'URGENT', 'NORMAL'][index];
+          this.state.repairPage = 1; this.controller.loadRepairs();
         }).margin({bottom: 18})
       if (!this.manager()) { servicePrimary({label: '提交报修', click: () => this.host.navigate('repair-create'), night: this.night, page: this.page, busy: this.state.busy, uploading: this.state.uploading, enabled: !!this.room}); Blank().height(18) }
       Text('共 ' + this.state.repairTotal + ' 条记录').fontSize(14).fontColor(this.muted()).width('100%').margin({bottom: 12})
@@ -174,8 +188,9 @@ export struct RepairWorkspace {
   private RepairDetail() {
     if (this.state.selected) {
     Column({space: 0}) {
-      Row() {
+      Row({space: 8}) {
         Text(this.state.selected.orderNo).fontSize(14).fontColor(this.muted()).layoutWeight(1)
+        if (this.state.selected.priority === 'URGENT') { serviceUrgentBadge({night: this.night}) }
         Text(statusPrefix(this.state.selected.status) + statusLabel(this.state.selected.status)).fontSize(14).fontColor(repairStatusColor(this.state.selected.status, this.night)).padding(6).backgroundColor(this.soft()).borderRadius(3)
       }.width('100%')
       Text(this.state.selected.title).fontSize(28).fontWeight(FontWeight.Medium).fontColor(this.ink()).lineHeight(38)
@@ -184,8 +199,8 @@ export struct RepairWorkspace {
       serviceDetail({label: '报修宿舍', value: this.state.selected.buildingName + ' ' + this.state.selected.roomNo, night: this.night})
       serviceDetail({label: '报修学生', value: this.state.selected.reporterName, night: this.night})
       serviceDetail({label: '故障分类', value: categoryLabel(this.state.selected.category), night: this.night})
-      serviceDetail({label: '紧急程度', value: this.state.selected.priority === 'URGENT' ? '较急' : '一般', night: this.night})
-      if (this.state.selected.urgentReason) { serviceDetail({label: '较急原因', value: this.state.selected.urgentReason, night: this.night}) }
+      serviceDetail({label: '紧急程度', value: this.state.selected.priority === 'URGENT' ? '加急' : '一般', night: this.night})
+      if (this.state.selected.urgentReason) { serviceDetail({label: '加急原因', value: this.state.selected.urgentReason, night: this.night}) }
       serviceDetail({label: '联系电话', value: this.state.selected.contactPhone, night: this.night})
       serviceDetail({label: '联系时段', value: this.state.selected.contactTimeSlot, night: this.night})
       serviceDetail({label: '办理宿管', value: this.state.selected.handlerName || '等待接单', night: this.night})

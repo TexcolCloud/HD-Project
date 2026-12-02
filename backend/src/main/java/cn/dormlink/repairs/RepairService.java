@@ -136,7 +136,13 @@ public class RepairService {
             sql += "o.reporter_student_id=?";
             args.add(a.studentId());
         }
-        for (String key : List.of("buildingId", "roomId", "status", "category")) {
+        String priority = q.get("priority");
+        if (priority != null
+                && !priority.isBlank()
+                && !Set.of("NORMAL", "URGENT").contains(priority)) {
+            throw ApiException.bad("priority取值不正确");
+        }
+        for (String key : List.of("buildingId", "roomId", "status", "category", "priority")) {
             sql =
                     BusinessSupport.filter(
                             sql,

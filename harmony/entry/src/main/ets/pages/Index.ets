@@ -1044,7 +1044,7 @@ struct Index {
       ServiceCenterWorkspace({state: this.serviceState, page: this.page, night: this.night, manager: this.manager(), host: this.host, controller: this.serviceCenter, photos: this.photoDrafts, onRecheck: (source: Hygiene, taskId: string) => this.hygiene.recheck(source, taskId)})
     } else if (this.page === 'home' || this.page === 'room') {
       HomeWorkspace({state: this.homeState, page: this.page, night: this.night, user: this.user, host: this.host,
-        onRemediation: (id: string) => this.serviceCenter.openRemediation(id), onRepairListReset: () => { this.repairState.repairPage = 1; this.repairState.repairFilter = ''; }, onHygieneListReset: () => { this.hygieneState.hygienePage = 1; }})
+        onRemediation: (id: string) => this.serviceCenter.openRemediation(id), onRepairListReset: () => { this.repairState.repairPage = 1; this.repairState.repairFilter = ''; this.repairState.repairPriorityFilter = ''; }, onHygieneListReset: () => { this.hygieneState.hygienePage = 1; }})
     } else if (['repairs', 'repair-create', 'detail', 'action'].includes(this.page)) {
       RepairWorkspace({state: this.repairState, page: this.page, night: this.night, user: this.user, room: this.homeState.room, host: this.host, controller: this.repairs, photoDrafts: this.photoDrafts, dispatch: this.dispatch})
     } else if (['visitors', 'visitor-detail', 'visitor-create'].includes(this.page) && this.manager()) {

@@ -1,4 +1,4 @@
-import { serviceSecondary, serviceSection, serviceEmpty, serviceDetail, repairStatusColor } from '../../components/ServiceParts';
+import { serviceSecondary, serviceSection, serviceEmpty, serviceDetail, repairStatusColor, serviceUrgentBadge } from '../../components/ServiceParts';
 import { User, Residence, Repair, Remediation } from '../../models/ApiModels';
 import { statusLabel, categoryLabel, gradeLabel, dateText, statusPrefix } from '../../services/Labels';
 import { palette } from '../../components/Palette';
@@ -35,12 +35,17 @@ export struct HomeWorkspace {
   @Builder
   private RepairCard($$: RepairCardArgs) {
     Column({space: 10}) {
-      Row() {
+      Row({space: 8}) {
         Text($$.order.orderNo).fontSize(14).fontColor(this.muted()).layoutWeight(1)
+        if ($$.order.priority === 'URGENT') { serviceUrgentBadge({night: this.night}) }
         Text(statusPrefix($$.order.status) + statusLabel($$.order.status)).fontSize(14).fontColor(repairStatusColor($$.order.status, this.night)).padding({left: 8, right: 8, top: 3, bottom: 3})
           .backgroundColor(this.soft()).borderRadius(3)
       }.width('100%')
       Text($$.order.title).fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.ink()).width('100%')
+      if ($$.order.priority === 'URGENT' && $$.order.urgentReason) {
+        Text('加急原因：' + $$.order.urgentReason).fontSize(14).fontColor(palette(this.night).danger)
+          .maxLines(1).textOverflow({overflow: TextOverflow.Ellipsis}).width('100%')
+      }
       Text($$.order.buildingName + ' ' + $$.order.roomNo + ' · ' + categoryLabel($$.order.category)).fontSize(14).fontColor(this.muted()).width('100%')
       Row() {
         Text(dateText($$.order.submittedAt)).fontSize(14).fontColor(this.muted()).layoutWeight(1)

@@ -18,7 +18,10 @@ defineEmits<{
 }>();
 </script>
 <template>
-  <article class="dispatch-task" :class="{ changed: highlighted }">
+  <article
+    class="dispatch-task"
+    :class="{ changed: highlighted, urgent: task.priority === 'URGENT' }"
+  >
     <div class="dispatch-task-heading">
       <span class="dispatch-task-room">
         {{ task.buildingName }}
@@ -33,9 +36,12 @@ defineEmits<{
     <p class="dispatch-task-id">
       {{ task.orderNo }}
       <span v-if="task.priority === 'URGENT'" class="dispatch-urgent">
-        较急
+        ▲ 加急
       </span>
       <span v-if="highlighted">本次调整</span>
+    </p>
+    <p v-if="task.urgentReason" class="dispatch-urgent-reason">
+      加急原因：{{ task.urgentReason }}
     </p>
     <div class="dispatch-task-estimate">
       <span>

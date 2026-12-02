@@ -12,7 +12,7 @@ vi.mock("vue", async (original) => ({
   vModelSelect: {},
 }));
 
-it("工作台跨分页优先展示待接较急工单，接单后刷新", async () => {
+it("工作台跨分页优先展示待接加急工单，接单后刷新", async () => {
   let accepted = false;
   const statuses: string[] = [];
   const order = (
@@ -25,6 +25,7 @@ it("工作台跨分页优先展示待接较急工单，接单后刷新", async (
     title,
     status,
     priority,
+    urgentReason: priority === "URGENT" ? "需要立即关阀" : "",
     submittedAt: new Date(Date.UTC(2026, 0, day)).toISOString(),
     allowedActions: status === "SUBMITTED" ? ["accept"] : [],
     version: 4,
@@ -69,6 +70,13 @@ it("工作台跨分页优先展示待接较急工单，接单后刷新", async (
   try {
     const table = () => find(root, (n) => n.tag === "tbody")!;
     await vi.waitFor(() => expect(text(root)).toContain("较急先接"));
+    const urgentRow = find(
+      table(),
+      (n) => n.tag === "tr" && text(n).includes("较急先接"),
+    )!;
+    const badge = find(urgentRow, (n) => n.props.class === "urgent-badge")!;
+    expect(text(badge).trim()).toBe("▲ 加急");
+    expect(text(urgentRow)).toContain("加急原因：需要立即关阀");
     expect(
       table()
         .children.filter((n) => n.tag === "tr")

@@ -13,6 +13,112 @@ class RoutePlannerTest {
     final Instant now = Instant.parse("2026-11-07T00:00:00Z");
 
     @Test
+    void urgentJobGoesToTheWorkerWhoCanArriveSooner() {
+        var busy =
+                new RoutePlanner.Worker(
+                        "1",
+                        Set.of("A"),
+                        true,
+                        now.plusSeconds(7200),
+                        new RoutePlanner.Node("A", 1),
+                        List.of("current"));
+        var free =
+                new RoutePlanner.Worker(
+                        "2",
+                        Set.of("A"),
+                        true,
+                        now.plusSeconds(7200),
+                        new RoutePlanner.Node("A", 4),
+                        List.of());
+        var locked = job("current", "A", 1, "1", true, "1", 0);
+        var urgent = urgentJob("urgent", null);
+        var result =
+                new RoutePlanner()
+                        .plan(
+                                new RoutePlanner.Snapshot(
+                                        now,
+                                        List.of(busy, free),
+                                        List.of(locked, urgent),
+                                        Map.of(),
+                                        2,
+                                        1));
+
+        assertThat(result.unassigned()).isEmpty();
+        assertThat(result.routes().getFirst().stops())
+                .extracting(RoutePlanner.Stop::orderId)
+                .containsExactly("current");
+        assertThat(result.routes().get(1).stops())
+                .singleElement()
+                .satisfies(
+                        stop -> {
+                            assertThat(stop.orderId()).isEqualTo("urgent");
+                            assertThat(stop.etaStart()).isEqualTo(now.plusSeconds(7 * 60));
+                        });
+    }
+
+    @Test
+    void twoUrgentJobsPrecedeOrdinaryWorkWithoutAnAppointmentGap() {
+        var stops = planUrgentPair(null);
+        assertThat(stops.subList(0, 2))
+                .extracting(RoutePlanner.Stop::orderId)
+                .containsExactlyInAnyOrder("first", "second");
+        assertThat(stops.getLast().orderId()).isEqualTo("normal");
+    }
+
+    @Test
+    void ordinaryWorkCanFillTheGapAfterAnEarlierUrgentJob() {
+        Instant appointment = now.plusSeconds(30 * 60);
+        var stops = planUrgentPair(appointment);
+        assertThat(stops)
+                .extracting(RoutePlanner.Stop::orderId)
+                .containsExactly("first", "normal", "second");
+        assertThat(stops.getLast().etaStart()).isEqualTo(appointment);
+    }
+
+    private List<RoutePlanner.Stop> planUrgentPair(Instant appointment) {
+        var worker =
+                new RoutePlanner.Worker(
+                        "1",
+                        Set.of("A"),
+                        true,
+                        now.plusSeconds(7200),
+                        new RoutePlanner.Node("A", 1),
+                        List.of());
+        var normal = job("normal", "A", 1, null, false, "1", 0);
+        var result =
+                new RoutePlanner()
+                        .plan(
+                                new RoutePlanner.Snapshot(
+                                        now,
+                                        List.of(worker),
+                                        List.of(
+                                                normal,
+                                                urgentJob("first", null),
+                                                urgentJob("second", appointment)),
+                                        Map.of(),
+                                        2,
+                                        1));
+        assertThat(result.unassigned()).isEmpty();
+        return result.routes().getFirst().stops();
+    }
+
+    private RoutePlanner.Job urgentJob(String id, Instant appointment) {
+        return new RoutePlanner.Job(
+                id,
+                new RoutePlanner.Node("A", 1),
+                "URGENT",
+                now,
+                10,
+                appointment,
+                appointment == null ? null : appointment.plusSeconds(3600),
+                appointment != null,
+                null,
+                false,
+                null,
+                -1);
+    }
+
+    @Test
     void personalEntranceCalibrationChangesOnlyThatWorkersTravelEstimate() {
         var location = new RoutePlanner.Node("A", 1);
         var worker =

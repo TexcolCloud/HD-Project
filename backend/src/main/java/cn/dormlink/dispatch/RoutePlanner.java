@@ -417,6 +417,7 @@ public final class RoutePlanner {
         int previousCount = 0;
         for (int i = 0; i < jobs.size(); i++) {
             Job j = jobs.get(i);
+            boolean urgent = "URGENT".equals(j.priority());
             if (current == null || current.buildingId() == null) {
                 return failed("POSITION_REQUIRED");
             }
@@ -489,9 +490,18 @@ public final class RoutePlanner {
                 }
                 previousCount++;
             }
+            if (!j.locked() && urgent) {
+                Instant earliestDesired =
+                        j.windowStart() != null && j.windowStart().isAfter(in.now())
+                                ? j.windowStart()
+                                : in.now();
+                if (time.isAfter(earliestDesired)) {
+                    penalty += 2.0 * ceilMinutes(Duration.between(earliestDesired, time));
+                }
+            }
             // Ordinary stops may fill an appointment's waiting gap, but must not delay urgent
             // access.
-            if (!j.locked() && "URGENT".equals(j.priority()) && ordinaryBefore) {
+            if (!j.locked() && urgent && ordinaryBefore) {
                 int directMinutes = distance(in, worker, priorityAnchorLocation, j.location());
                 if (directMinutes >= 0) {
                     Instant earliest = priorityAnchorTime.plusSeconds(directMinutes * 60L);
@@ -504,11 +514,11 @@ public final class RoutePlanner {
             stops.add(new Stop(j.orderId(), time, finish, minutes, j.serviceMinutes(), j.locked()));
             current = j.location();
             time = finish;
-            if (j.locked()) {
+            if (j.locked() || (urgent && !ordinaryBefore)) {
                 priorityAnchorTime = finish;
                 priorityAnchorLocation = current;
                 ordinaryBefore = false;
-            } else if (!"URGENT".equals(j.priority())) {
+            } else if (!urgent) {
                 ordinaryBefore = true;
             }
         }

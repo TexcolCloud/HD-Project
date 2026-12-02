@@ -102,11 +102,11 @@ async function save() {
         </select>
       </label>
       <label v-if="form.buildingId">
-        当前楼层 *
+        当前楼层（0 为出入口） *
         <input
           v-model.number="form.floorNo"
           type="number"
-          min="1"
+          min="0"
           @input="positionChanged = true"
           :max="
             buildings.find((b) => b.id === form.buildingId)?.floorCount || 100

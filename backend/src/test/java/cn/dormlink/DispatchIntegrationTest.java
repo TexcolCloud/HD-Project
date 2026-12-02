@@ -18,6 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 import java.net.http.*;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.*;
 
 @ActiveProfiles(resolver = OpenGaussTestDatabase.class)
@@ -206,13 +208,139 @@ class DispatchIntegrationTest {
                         "priority",
                         priority,
                         "urgentReason",
-                        priority.equals("URGENT") ? "持续漏水" : "",
+                        priority.equals("URGENT") ? "水管爆裂急需关阀" : "",
                         "contactName",
                         "虚构学生",
                         "contactPhone",
                         "13800000000",
                         "reportImageIds",
                         List.of()));
+    }
+
+    @Test
+    void firstHeartbeatRenewsExpiredShiftAndPlansUrgentRepairFromEntrance() throws Exception {
+        String manager = login("manager2"), student = login("student2");
+        String managerId =
+                db.one("SELECT id FROM sys_user WHERE username='manager2'").get("id").toString();
+        var previous =
+                db.one(
+                        "SELECT position_building_id,position_floor_no,position_updated_at,version"
+                                + " FROM dispatch_manager WHERE user_id=?",
+                        managerId);
+        var expired = Timestamp.from(Instant.now().minusSeconds(2 * 86400));
+        db.update(
+                "UPDATE dispatch_manager SET available_until=? WHERE user_id=?",
+                expired,
+                managerId);
+        try {
+            assertThat(
+                            ok(manager, "GET", "/dispatch/board", null)
+                                    .path("participatingCount")
+                                    .asInt())
+                    .isZero();
+            var heartbeat = ok(manager, "POST", "/dispatch/heartbeat", Map.of());
+            assertThat(Instant.parse(heartbeat.path("availableUntil").asText()))
+                    .isAfter(Instant.now().plusSeconds(7 * 3600));
+            assertThat(heartbeat.path("version").asInt())
+                    .isEqualTo(Db.number(previous, "version") + 1);
+            String buildingId = previous.get("positionBuildingId").toString();
+            int floorCount =
+                    (int)
+                            Db.number(
+                                    db.one(
+                                            "SELECT floor_count FROM building WHERE id=?",
+                                            buildingId),
+                                    "floorCount");
+            var settings =
+                    new HashMap<String, Object>(
+                            Map.of(
+                                    "positionBuildingId",
+                                    buildingId,
+                                    "expectedVersion",
+                                    heartbeat.path("version").asInt()));
+            for (Integer invalidFloor : Arrays.asList(-1, floorCount + 1, null)) {
+                settings.put("positionFloorNo", invalidFloor);
+                assertThat(call(manager, "PATCH", "/dispatch/me", settings).statusCode())
+                        .isEqualTo(400);
+            }
+            settings.put("positionFloorNo", 0);
+            var entrance = ok(manager, "PATCH", "/dispatch/me", settings);
+            assertThat(entrance.path("positionBuildingId").asText()).isEqualTo(buildingId);
+            assertThat(entrance.path("positionFloorNo").isNumber()).isTrue();
+            assertThat(entrance.path("positionFloorNo").asInt()).isZero();
+            var worker =
+                    repository.snapshot(false).input().workers().stream()
+                            .filter(w -> w.id().equals(managerId))
+                            .findFirst()
+                            .orElseThrow();
+            assertThat(worker.start().buildingId()).isEqualTo(buildingId);
+            assertThat(worker.start().floorNo()).isZero();
+
+            var normal = repair(student, "入口派发普通回归", "NORMAL");
+            var urgent = repair(student, "入口派发加急回归", "URGENT");
+            assertThat(
+                            ok(manager, "POST", "/dispatch/replan", Map.of())
+                                    .path("participatingCount")
+                                    .asInt())
+                    .isEqualTo(1);
+            var board = ok(manager, "GET", "/dispatch/board", null);
+            var tasks =
+                    java.util.stream.StreamSupport.stream(board.path("routes").spliterator(), false)
+                            .filter(
+                                    route ->
+                                            managerId.equals(
+                                                    route.path("manager").path("userId").asText()))
+                            .findFirst()
+                            .orElseThrow()
+                            .path("tasks");
+            assertThat(tasks.path(0).path("orderId").asText())
+                    .isEqualTo(urgent.path("id").asText());
+            assertThat(tasks.path(0).path("sequence").asInt()).isEqualTo(1);
+            assertThat(tasks.path(0).path("priority").asText()).isEqualTo("URGENT");
+            assertThat(tasks.path(0).path("urgentReason").asText()).isEqualTo("水管爆裂急需关阀");
+            assertThat(tasks.path(0).path("reason").asText()).contains("加急优先排入前序站点");
+            assertThat(tasks)
+                    .anyMatch(
+                            task ->
+                                    normal.path("id").asText().equals(task.path("orderId").asText())
+                                            && task.path("sequence").asInt() > 1);
+
+            var filtered = ok(manager, "GET", "/repairs?priority=URGENT", null).path("items");
+            assertThat(filtered)
+                    .isNotEmpty()
+                    .allMatch(order -> "URGENT".equals(order.path("priority").asText()));
+            assertThat(filtered)
+                    .anyMatch(
+                            order -> urgent.path("id").asText().equals(order.path("id").asText()));
+            assertThat(call(manager, "GET", "/repairs?priority=INVALID", null).statusCode())
+                    .isEqualTo(400);
+
+            db.update(
+                    "UPDATE dispatch_manager SET position_floor_no=NULL WHERE user_id=?",
+                    managerId);
+            var unknownFloor =
+                    repository.snapshot(false).input().workers().stream()
+                            .filter(w -> w.id().equals(managerId))
+                            .findFirst()
+                            .orElseThrow();
+            assertThat(unknownFloor.start().buildingId()).isNull();
+
+            for (var order : List.of(normal, urgent)) {
+                ok(
+                        student,
+                        "POST",
+                        "/repairs/" + order.path("id").asText() + "/cancel",
+                        Map.of("expectedVersion", order.path("version").asInt()));
+            }
+        } finally {
+            Object updated = previous.get("positionUpdatedAt");
+            db.update(
+                    "UPDATE dispatch_manager SET position_floor_no=?,position_updated_at=? WHERE"
+                            + " user_id=?",
+                    previous.get("positionFloorNo"),
+                    updated == null ? null : Timestamp.from(Instant.parse(updated.toString())),
+                    managerId);
+        }
     }
 
     @Test
@@ -292,6 +420,41 @@ class DispatchIntegrationTest {
                         + " WHERE username='manager1')",
                 java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(121)));
         assertThat(ok(two, "GET", "/dispatch/board", null).path("onlineCount").asInt()).isZero();
+    }
+
+    @Test
+    void heartbeatPreservesAnOnlineExpiredShiftAndOfflinePausedOrClearedShifts() throws Exception {
+        String manager = login("manager1");
+        var profile = ok(manager, "POST", "/dispatch/heartbeat", Map.of());
+        String managerId = profile.path("userId").asText();
+        Instant expired =
+                Instant.now()
+                        .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+                        .minusSeconds(2 * 86400);
+        db.update(
+                "UPDATE dispatch_manager SET available_until=? WHERE user_id=?",
+                Timestamp.from(expired),
+                managerId);
+
+        var online = ok(manager, "POST", "/dispatch/heartbeat", Map.of());
+        assertThat(Instant.parse(online.path("availableUntil").asText())).isEqualTo(expired);
+        assertThat(online.path("version").asInt()).isEqualTo(profile.path("version").asInt());
+
+        db.update("UPDATE auth_session SET last_seen_at=NULL WHERE user_id=?", managerId);
+        db.update(
+                "UPDATE dispatch_manager SET accepting_new_tasks=FALSE WHERE user_id=?", managerId);
+        var paused = ok(manager, "POST", "/dispatch/heartbeat", Map.of());
+        assertThat(Instant.parse(paused.path("availableUntil").asText())).isEqualTo(expired);
+        assertThat(paused.path("acceptingNewTasks").asBoolean()).isFalse();
+
+        db.update("UPDATE auth_session SET last_seen_at=NULL WHERE user_id=?", managerId);
+        db.update(
+                "UPDATE dispatch_manager SET accepting_new_tasks=TRUE,available_until=NULL WHERE"
+                        + " user_id=?",
+                managerId);
+        var cleared = ok(manager, "POST", "/dispatch/heartbeat", Map.of());
+        assertThat(cleared.path("availableUntil").isNull()).isTrue();
+        assertThat(cleared.path("version").asInt()).isEqualTo(profile.path("version").asInt());
     }
 
     @Test

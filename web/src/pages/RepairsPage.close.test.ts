@@ -80,6 +80,83 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it("筛选加急工单，在列表和详情中展示加急标记及原因", async () => {
+  route.params = {};
+  vi.stubGlobal("window", {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  });
+  const urgent: Repair = {
+    ...repair,
+    id: "urgent",
+    priority: "URGENT",
+    urgentReason: "水管爆裂急需关阀",
+  };
+  mocks.get.mockImplementation(
+    async (path: string, query: { priority?: string }) => {
+      if (path === "/repairs/urgent") return urgent;
+      if (path.endsWith("/events")) return [];
+      const items =
+        path !== "/repairs"
+          ? []
+          : query.priority === "URGENT"
+            ? [urgent]
+            : [repair, urgent];
+      return { items, total: items.length };
+    },
+  );
+  const root = node("root"),
+    app = renderer.createApp(RepairsPage);
+  app.component("RouterLink", { template: "<a><slot /></a>" });
+  app.mount(root);
+  unmount = () => app.unmount();
+
+  const select = find(
+    root,
+    (n) => n.tag === "select" && n.props["aria-label"] === "按紧急程度筛选",
+  );
+  expect(select).toBeDefined();
+  (select!.props["onUpdate:modelValue"] as (value: string) => void)("URGENT");
+  (select!.props.onChange as () => void)();
+  await vi.waitFor(() => {
+    expect(mocks.get).toHaveBeenCalledWith(
+      "/repairs",
+      expect.objectContaining({ priority: "URGENT", page: 1 }),
+      expect.any(AbortSignal),
+    );
+    const body = find(root, (n) => n.tag === "tbody")!;
+    expect(body.children.filter((n) => n.tag === "tr")).toHaveLength(1);
+    expect(text(body)).toContain("▲ 加急");
+    expect(text(body)).toContain(urgent.urgentReason);
+  });
+
+  route.params.id = urgent.id;
+  await vi.waitFor(() => {
+    const dialog = find(root, (n) => n.tag === "dialog")!;
+    expect(dialog).toBeDefined();
+    const badge = find(dialog, (n) => n.props.class === "urgent-badge");
+    expect(text(badge!).trim()).toBe("▲ 加急");
+    const reason = find(
+      dialog,
+      (n) => n.tag === "dt" && text(n) === "加急原因",
+    );
+    expect(text(reason!.parent!)).toContain(urgent.urgentReason);
+  });
+
+  const reset = find(
+    root,
+    (n) => n.tag === "button" && text(n).trim() === "重置",
+  )!;
+  (reset.props.onClick as () => void)();
+  await vi.waitFor(() =>
+    expect(mocks.get).toHaveBeenLastCalledWith(
+      "/repairs",
+      expect.objectContaining({ priority: "", page: 1 }),
+      expect.any(AbortSignal),
+    ),
+  );
+});
+
 it("快速切换工单后，旧详情即使迟到也不能覆盖当前工单", async () => {
   vi.stubGlobal("window", {
     addEventListener: vi.fn(),
