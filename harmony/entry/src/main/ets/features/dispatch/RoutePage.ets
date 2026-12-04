@@ -5,6 +5,7 @@ import { RouteTaskCard } from './RouteTaskCard';
 import { RouteSettings } from './RouteSettings';
 import { FormInput } from '../../components/FormInput';
 import { palette } from '../../components/Palette';
+import { serviceUrgentBadge } from '../../components/ServiceParts';
 import { dateText } from '../../services/Labels';
 
 interface RouteCardArgs { task: DispatchTask | null; kind: string; canDepart: boolean; }
@@ -166,7 +167,13 @@ export struct RoutePage {
           Text('待安排').fontSize(18).fontWeight(FontWeight.Medium).fontColor(palette(this.night).ink).width('100%').margin({top: 14, bottom: 12})
           ForEach(this.board.unassigned, (item: DispatchUnassigned) => {
             Column({space: 8}) {
-              Text(item.task.buildingName + ' ' + item.task.roomNo + ' · ' + item.task.title).fontSize(16).fontColor(palette(this.night).ink).width('100%')
+              Row({space: 8}) {
+                Text(item.task.buildingName + ' ' + item.task.roomNo + ' · ' + item.task.title).fontSize(16).fontColor(palette(this.night).ink).layoutWeight(1)
+                if (item.task.priority === 'URGENT') { serviceUrgentBadge({night: this.night}) }
+              }.width('100%')
+              if (item.task.urgentReason) {
+                Text('加急原因：' + item.task.urgentReason).fontSize(14).lineHeight(22).fontColor(palette(this.night).danger).width('100%')
+              }
               Text(item.reason + ' · 候选 ' + item.candidateCount + ' 人').fontSize(14).lineHeight(22).fontColor(palette(this.night).muted).width('100%')
               Button('查看工单 →').width('100%').height(48).fontSize(14).fontColor(palette(this.night).accent).backgroundColor(Color.Transparent).enabled(!this.offline).onClick(() => this.open(item.task))
             }.width('100%').alignItems(HorizontalAlign.Start).padding(14).border({width: 1, color: palette(this.night).line}).borderRadius(4).margin({bottom: 10})

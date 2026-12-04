@@ -53,11 +53,14 @@ public class DispatchRepository {
         transaction.executeWithoutResult(
                 s -> {
                     signals.ensureRevision();
+                    Instant now = Instant.now();
                     for (var u :
                             db.rows(
                                     "SELECT id FROM sys_user WHERE role='MANAGER' AND enabled=TRUE"
                                             + " ORDER BY id")) {
-                        presence.ensureManager(u.get("id").toString());
+                        String id = u.get("id").toString();
+                        presence.ensureManager(id);
+                        presence.renewExpiredShiftIfAccepting(id, now);
                     }
                     for (var o :
                             db.rows(
@@ -284,7 +287,8 @@ public class DispatchRepository {
                             participating(manager, now),
                             instant(manager.get("availableUntil")),
                             new RoutePlanner.Node(
-                                    Db.number(manager, "positionFloorNo") > 0
+                                    manager.get("positionFloorNo") != null
+                                                    && Db.number(manager, "positionFloorNo") >= 0
                                             ? Objects.toString(
                                                     manager.get("positionBuildingId"), null)
                                             : null,

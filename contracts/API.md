@@ -73,7 +73,7 @@ Web代理 `/api` 到 http://127.0.0.1:8080，credentials:include；鸿蒙使用M
 
 ## 报修
 
-- GET `/repairs` → 分页Repair；GET `/repairs/{id}` → Repair；GET `/{id}/events` → `RepairEvent[]`。
+- GET `/repairs` → 分页Repair，可按 `priority=NORMAL`（一般）或 `priority=URGENT`（加急）筛选。GET `/repairs/{id}` → Repair；GET `/{id}/events` → `RepairEvent[]`。
 - POST `/repairs` `{title,description,category,priority,urgentReason?,contactName,contactPhone,contactTimeSlot?,reportImageIds:string[],relatedOrderId?}` → Repair。URGENT时urgentReason必填。
 - POST `/repairs/{id}/{action}` body `{expectedVersion,reason?,note?,resultDescription?,resultImageIds?:string[]}` → Repair。
 - action对应allowedActions：`accept` SUBMITTED→ACCEPTED；`reject` SUBMITTED→REJECTED必填reason；`start` ACCEPTED→PROCESSING；`finish` PROCESSING→PENDING_CONFIRMATION必填resultDescription；`confirm` PENDING_CONFIRMATION→COMPLETED；`rework` PENDING_CONFIRMATION→PROCESSING必填reason（学生或原办理宿管）；`cancel` SUBMITTED→CANCELLED；`notes`原办理人同状态追加说明必填note。
@@ -108,8 +108,9 @@ Web代理 `/api` 到 http://127.0.0.1:8080，credentials:include；鸿蒙使用M
 
 精确请求与响应以[OpenAPI](openapi.json)中的`Dispatch*`、`RepairVisitRequest`为准。以下端点仅宿管使用（学生可调整本人未结工单的上门偏好）：
 
-- `POST /dispatch/heartbeat {}` → `DispatchManager`，更新当前有效会话的心跳，不使用业务幂等缓存；同账号多会话按人去重，30秒前台心跳、120秒活跃窗口。
+- `POST /dispatch/heartbeat {}` → `DispatchManager`，更新当前有效会话的心跳，不使用业务幂等缓存；同账号多会话按人去重，30秒前台心跳、120秒活跃窗口。接受新任务的宿管在服务启动或离线后首次心跳时，已有且已过期的可用截止时刻自动续至 8 小时后。
 - `GET /dispatch/board` → `DispatchBoard`；包含单调`revision`、`dirty`、范围内在线／参与人数、`me`、可见`routes`、`unassigned`及原因。未认领路线推荐不改变工单状态。
+- 路线中和待安排的 `DispatchTask` 可包含 `urgentReason`（学生填写的加急原因）。
 - `PATCH /dispatch/me` → `DispatchManager`，设置接单意愿、本次`availableUntil`及`positionBuildingId/positionFloorNo`，带`expectedVersion`。空或过期时段不接新任务，楼栋须在授权范围。
 - `POST /dispatch/replan {expectedRevision?}` → `DispatchBoard`，手工补充重算；新增工单、办理状态与人员资格变化由后端自动触发。
 - `POST /dispatch/tasks/{orderId}/claim {expectedOrderVersion,expectedRevision?}` → `Repair`，复用真实接单及唯一办理责任约束。

@@ -465,6 +465,7 @@ export interface DispatchTask {
   version: number;
   orderVersion: number;
   reason: string;
+  urgentReason?: string;
 }
 export interface DispatchRoute {
   manager: DispatchManager;

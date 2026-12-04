@@ -1956,6 +1956,7 @@ export interface components {
             version: number;
             orderVersion: number;
             reason: string;
+            urgentReason?: string;
         };
         DispatchRoute: {
             manager: components["schemas"]["DispatchManager"];
@@ -3335,6 +3336,7 @@ export interface operations {
                 grade?: string;
                 round?: string;
                 inspectionDate?: string;
+                priority?: components["schemas"]["Priority"];
             };
             header?: never;
             path?: never;

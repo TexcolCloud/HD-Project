@@ -10,7 +10,7 @@ export function dispatchPositionFields(
   if (
     floorNo === "" ||
     !Number.isInteger(Number(floorNo)) ||
-    Number(floorNo) < 1
+    Number(floorNo) < 0
   )
     throw new Error("请确认当前楼层");
   return { positionBuildingId: buildingId, positionFloorNo: Number(floorNo) };

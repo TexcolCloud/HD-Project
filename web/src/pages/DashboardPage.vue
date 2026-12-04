@@ -225,9 +225,19 @@ watch(buildingId, load);
                 <tr v-for="r in repairs" :key="r.id">
                   <td>
                     <strong>{{ r.title }}</strong>
+                    <span v-if="r.priority === 'URGENT'" class="urgent-badge">
+                      ▲ 加急
+                    </span>
                     <small>
-                      {{ r.priority === "URGENT" ? "较急" : "一般" }} ·
+                      <template v-if="r.priority !== 'URGENT'">一般 ·</template>
                       {{ r.orderNo }} · {{ dateTime(r.submittedAt) }}
+                    </small>
+                    <small
+                      v-if="r.priority === 'URGENT' && r.urgentReason"
+                      class="urgent-note"
+                      :title="r.urgentReason"
+                    >
+                      加急原因：{{ r.urgentReason }}
                     </small>
                   </td>
                   <td>{{ r.buildingName }} {{ r.roomNo }}</td>

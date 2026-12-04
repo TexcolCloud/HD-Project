@@ -1,7 +1,7 @@
 import { Api } from "../../services/Api";
 import {
   pendingRepairPaths,
-  newestUnique,
+  prioritizedPendingRepairs,
 } from "../../services/PendingRepairs";
 import {
   User,
@@ -70,10 +70,8 @@ export class HomeController {
           ),
         );
         if (!this.homeRead.current(ticket)) return;
-        this.state.repairs = newestUnique<Repair>(
+        this.state.repairs = prioritizedPendingRepairs(
           pages.map((page: RepairPage): Repair[] => page.items),
-          (order: Repair): string => order.id,
-          (order: Repair): string => order.submittedAt,
           3,
         );
       } else {

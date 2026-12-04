@@ -191,6 +191,43 @@ test("an old repair request cannot clear the current query spinner or surface it
   assert.equal(repairs.state.listLoading, false);
 });
 
+test("repair priority filters the list and switching to normal clears the saved urgent reason", async () => {
+  const requests = [];
+  const drafts = [];
+  const Api = {
+    epoch: 1,
+    assertCurrent() {},
+    request: async (path) => {
+      requests.push(new URL(path, "http://example.invalid").searchParams);
+      return { items: [], total: 0 };
+    },
+  };
+  const repairs = await controller(Api);
+  repairs.state.repairPriorityFilter = "URGENT";
+  repairs.state.repairFilter = "SUBMITTED";
+  await repairs.loadRepairs();
+  assert.equal(requests[0].get("priority"), "URGENT");
+  assert.equal(requests[0].get("status"), "SUBMITTED");
+  repairs.state.repairPriorityFilter = "";
+  await repairs.loadRepairs();
+  assert.equal(requests[1].has("priority"), false);
+
+  repairs.bindDrafts({
+    read: () => "",
+    hasPending: () => false,
+    save: (_, value) => drafts.push(JSON.parse(value)),
+  });
+  repairs.state.repairTitle = "水管爆裂";
+  repairs.setPriority("URGENT");
+  assert.equal(drafts.at(-1).repairPriority, "URGENT");
+  repairs.state.repairUrgentReason = "水管爆裂急需关阀";
+  repairs.setPriority("NORMAL");
+  assert.equal(repairs.state.repairPriority, "NORMAL");
+  assert.equal(repairs.state.repairUrgentReason, "");
+  assert.equal(drafts.at(-1).repairPriority, "NORMAL");
+  assert.equal(drafts.at(-1).repairUrgentReason, "");
+});
+
 test("homepage preview arriving after navigation cannot replace the full repair list", async () => {
   const preview = deferred();
   const Api = {
@@ -204,14 +241,14 @@ test("homepage preview arriving after navigation cannot replace the full repair 
   };
   const repairs = await controller(Api);
   const { ReadScope } = await load("features/ReadScope.ets", { Api });
-  const { pendingRepairPaths, newestUnique } = await load(
+  const { pendingRepairPaths, prioritizedPendingRepairs } = await load(
     "services/PendingRepairs.ets",
   );
   const { HomeController } = await load("features/home/HomeController.ets", {
     Api,
     ReadScope,
     pendingRepairPaths,
-    newestUnique,
+    prioritizedPendingRepairs,
   });
   const home = new HomeController({
     fail: (error) => {

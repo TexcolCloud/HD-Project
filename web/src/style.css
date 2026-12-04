@@ -583,6 +583,28 @@ td small {
   background: var(--danger-bg);
   color: var(--danger);
 }
+.urgent-badge,
+.dispatch-urgent {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.detail-section > .urgent-badge,
+td > strong + .urgent-badge {
+  margin-inline-start: 8px;
+}
+td small.urgent-note {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--danger);
+}
 .pagination {
   padding: 14px 20px;
   display: flex;

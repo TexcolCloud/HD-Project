@@ -86,6 +86,7 @@ class DispatchService {
             out.put(k, row.get(k));
         }
         out.put("orderId", row.get("id"));
+        out.put("urgentReason", Objects.toString(row.get("urgentReason"), ""));
         out.put("repairStatus", row.get("status"));
         out.put("managerUserId", managerId);
         out.put("state", row.get("taskState") == null ? "RECOMMENDED" : row.get("taskState"));
@@ -102,7 +103,8 @@ class DispatchService {
         out.put(
                 "reason",
                 Objects.toString(row.get("taskReason"), "").isBlank()
-                        ? "行程按楼栋/楼层估算；未人工定位时使用默认出发点"
+                        ? ("URGENT".equals(row.get("priority")) ? "加急优先排入前序站点；" : "")
+                                + "行程按楼栋/楼层估算；未人工定位时使用默认出发点"
                         : row.get("taskReason"));
         String warning = DispatchDeadlines.warning(row, stop, Instant.now());
         if (!warning.isBlank()) {

@@ -1,5 +1,6 @@
 import { DispatchTask } from '../../models/ApiModels';
 import { palette } from '../../components/Palette';
+import { serviceUrgentBadge } from '../../components/ServiceParts';
 import { dateText } from '../../services/Labels';
 
 export function taskStateLabel(state: string): string {
@@ -22,13 +23,17 @@ export struct RouteTaskCard {
   build() {
     if (this.task) {
       Column({space: 12}) {
-        Row() {
+        Row({space: 8}) {
           Text(this.kind || '第 ' + this.task.sequence + ' 站').fontSize(14).fontColor(palette(this.night).muted).layoutWeight(1)
+          if (this.task.priority === 'URGENT') { serviceUrgentBadge({night: this.night}) }
           Text(taskStateLabel(this.task.state) + (this.task.locked ? ' · 已锁定' : '')).fontSize(14).fontColor(palette(this.night).accent)
         }.width('100%')
         Text(this.task.buildingName + ' ' + this.task.roomNo).fontSize(18).fontWeight(FontWeight.Medium)
           .fontColor(palette(this.night).ink).width('100%')
         Text(this.task.title).fontSize(18).fontWeight(FontWeight.Medium).fontColor(palette(this.night).ink).width('100%')
+        if (this.task.urgentReason) {
+          Text('加急原因：' + this.task.urgentReason).fontSize(14).lineHeight(22).fontColor(palette(this.night).danger).width('100%')
+        }
         Text(this.task.description).fontSize(14).lineHeight(24).fontColor(palette(this.night).muted).maxLines(3).textOverflow({overflow: TextOverflow.Ellipsis}).width('100%')
         Text(this.task.estimatedArrival ? '预计到达 ' + dateText(this.task.estimatedArrival) : '到达时间待安排')
           .fontSize(14).fontColor(palette(this.night).ink).width('100%')
@@ -70,7 +75,8 @@ export struct RouteTaskCard {
           }
         }.width('100%')
       }.width('100%').alignItems(HorizontalAlign.Start).padding(18).backgroundColor(palette(this.night).surface)
-        .border({width: 1, color: palette(this.night).line}).borderRadius(6).margin({bottom: 14})
+        .border({width: 1, color: this.task.priority === 'URGENT' ? palette(this.night).danger : palette(this.night).line})
+        .borderRadius(6).margin({bottom: 14})
     }
   }
 }

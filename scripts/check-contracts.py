@@ -31,6 +31,15 @@ def check_compatibility(old, current, path='API', request_body=False):
         if isinstance(old.get('required'), list) and set(current.get('required', [])) != set(old['required']):
             raise ValueError(f'{path}: changed required fields')
     elif isinstance(old, list):
+        if (path.startswith('API.paths.') and path.endswith('.get.parameters')
+                and isinstance(current, list)):
+            # Existing operation parameters keep their definitions. Only optional query
+            # parameters with new names can extend the operation's inputs.
+            additions = current[len(old):]
+            names = [p['name'] for p in current if p['in'] == 'query']
+            if (current[:len(old)] == old and len(names) == len(set(names))
+                    and all(p['in'] == 'query' and p.get('required', False) is False for p in additions)):
+                return
         if request_body and path.endswith('.enum') and isinstance(current, list):
             if (all(isinstance(value, str) for value in old + current)
                     and len(set(current)) == len(current) and set(old).issubset(current)):
@@ -54,10 +63,19 @@ def check_compatibility_fixtures():
     def response(schema):
         return {'paths': {'/files': {'post': {'responses': {'200': {'content': {'application/json': {'schema': schema}}}}}}}}
 
+    def query(*parameters):
+        return {'paths': {'/repairs': {'get': {'parameters': list(parameters)}}}}
+
+    page = {'in': 'query', 'name': 'page', 'schema': {'type': 'integer'}}
+    priority = {'in': 'query', 'name': 'priority', 'schema': {'type': 'string'}}
     check_compatibility(request({'enum': ['REPORT']}), request({'enum': ['REPORT', 'REMEDIATION']}))
+    check_compatibility(query(page), query(page, priority))
     negatives = [(request({'enum': ['REPORT', 'RESULT']}), request({'enum': ['REPORT']})),
                  (response({'enum': ['REPORT']}), response({'enum': ['REPORT', 'OTHER']})),
                  (request({'required': ['file']}), request({'required': ['file', 'extra']})),
+                 (query(page), query(priority)),
+                 (query(page), query(page, page)),
+                 (query(page), query(page, dict(priority, required=True))),
                  ({'components': {'schemas': {'Usage': {'enum': ['REPORT']}}}},
                   {'components': {'schemas': {'Usage': {'enum': ['REPORT', 'OTHER']}}}})]
     for before, after in negatives:

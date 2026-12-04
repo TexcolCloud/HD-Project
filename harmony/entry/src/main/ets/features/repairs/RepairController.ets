@@ -46,6 +46,7 @@ export class RepairState {
   repairTotal: number = 0;
   repairPage: number = 1;
   repairFilter: string = "";
+  repairPriorityFilter: string = "";
   repairSearch: string = "";
   selected: Repair | null = null;
   events: RepairEvent[] = [];
@@ -144,6 +145,11 @@ export class RepairController {
       }
     } catch (_) { drafts.clear("repair"); }
   }
+  setPriority(priority: string): void {
+    this.state.repairPriority = priority;
+    if (priority === "NORMAL") this.state.repairUrgentReason = "";
+    this.saveDraft();
+  }
   saveDraft(): void {
     if (!this.drafts || !(this.state.repairTitle.trim() || this.state.repairDescription.trim())) return;
     const draft: RepairDraft = {
@@ -224,7 +230,8 @@ export class RepairController {
           "&pageSize=10&status=" +
           encodeURIComponent(this.state.repairFilter) +
           "&q=" +
-          encodeURIComponent(this.state.repairSearch),
+          encodeURIComponent(this.state.repairSearch) +
+          (this.state.repairPriorityFilter ? "&priority=" + encodeURIComponent(this.state.repairPriorityFilter) : ""),
       );
       if (!this.listRead.current(ticket)) return;
       this.state.repairs = data.items;
@@ -292,7 +299,7 @@ export class RepairController {
       this.state.repairPriority === "URGENT" &&
       !this.state.repairUrgentReason.trim()
     ) {
-      this.host.setError("请说明较急的原因");
+      this.host.setError("请说明加急原因");
       return;
     }
     const request: RepairRequest = {

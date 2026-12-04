@@ -317,7 +317,9 @@ onMounted(async () => {
                 " · " +
                 (board.me.positionFloorNo === null
                   ? "楼层待确认"
-                  : board.me.positionFloorNo + "层")
+                  : board.me.positionFloorNo === 0
+                    ? "出入口"
+                    : board.me.positionFloorNo + "层")
               : "尚未确认"
           }}
         </p>
@@ -472,9 +474,18 @@ onMounted(async () => {
                 <strong>
                   {{ entry.task.buildingName }} {{ entry.task.roomNo }}
                 </strong>
+                <span
+                  v-if="entry.task.priority === 'URGENT'"
+                  class="dispatch-urgent"
+                >
+                  ▲ 加急
+                </span>
                 <span>本单候选 {{ entry.candidateCount }} 人</span>
               </div>
               <h3>{{ entry.task.title }}</h3>
+              <p v-if="entry.task.urgentReason" class="dispatch-urgent-reason">
+                加急原因：{{ entry.task.urgentReason }}
+              </p>
               <p>{{ entry.reason }}</p>
               <div class="button-row">
                 <RouterLink

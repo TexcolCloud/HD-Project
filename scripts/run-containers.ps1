@@ -21,6 +21,29 @@ function Stop-LanRelay {
         }
         Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
     }
+    try {
+        Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*lan-relay.mjs*' } |
+            ForEach-Object { Stop-Process -Id ([int]$_.ProcessId) -Force -ErrorAction SilentlyContinue }
+    } catch {}
+}
+
+function Ensure-HarmonyReversePort([int]$Port) {
+    $hdc = 'C:\Program Files\Huawei\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe'
+    if (-not (Test-Path -LiteralPath $hdc)) { return }
+    try {
+        $targets = @(& $hdc list targets 2>$null | Where-Object { $_ -and $_ -notmatch '\[Empty\]' })
+        foreach ($target in $targets) {
+            $t = $target.Trim()
+            if (-not $t) { continue }
+            $forwarding = (& $hdc -t $t fport ls 2>$null | Out-String)
+            $pattern = [regex]::Escape($t) + "\s+tcp:$Port tcp:$Port\s+\[Reverse\]"
+            if ($forwarding -notmatch $pattern) {
+                & $hdc -t $t rport "tcp:$Port" "tcp:$Port" >$null 2>$null
+            }
+            Write-Host "Harmony (Emulator $t): http://127.0.0.1:$Port/api/v1 (hdc rport active)"
+        }
+    } catch {}
 }
 
 if ($Down) {
@@ -92,10 +115,12 @@ try {
             )
         } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $cfgFile -Encoding utf8
         $relayScript = Join-Path $PSScriptRoot 'lan-relay.mjs'
-        Start-Process -FilePath 'node' -ArgumentList @("`"$relayScript`"", "`"$cfgFile`"") -WindowStyle Hidden | Out-Null
+        $relayProc = Start-Process -FilePath 'node' -ArgumentList @("`"$relayScript`"", "`"$cfgFile`"") -WindowStyle Hidden -PassThru
         Start-Sleep -Milliseconds 800
+        if ($relayProc.HasExited) { throw "LAN port relay exited unexpectedly (exit code $($relayProc.ExitCode))." }
     }
 
+    Ensure-HarmonyReversePort -Port $BackendPort
     $databasePort = & docker @compose port opengauss 5432
     Write-Host "Web (Local): http://127.0.0.1:$WebPort"
     Write-Host "API (Local): http://127.0.0.1:$BackendPort/api/v1/health"

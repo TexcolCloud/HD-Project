@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref } from "vue";
-import type { DispatchBoard, DispatchManager } from "../api/dispatch";
+import type {
+  DispatchBoard,
+  DispatchManager,
+  DispatchTask,
+} from "../api/dispatch";
 import type { User } from "../api/types";
 import { useManagerPresence } from "../composables/useManagerPresence";
 import { find, node, renderer, text } from "../test/renderer";
@@ -51,6 +55,104 @@ afterEach(() => {
   cleanup?.();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+it("已安排和未安排的加急任务都展示加急标记及原因", async () => {
+  vi.stubGlobal(
+    "document",
+    Object.assign(new EventTarget(), { hidden: false }),
+  );
+  const assigned: DispatchTask = {
+    orderId: "1",
+    orderNo: "BX-01",
+    title: "水管爆裂",
+    description: "",
+    buildingId: "building-1",
+    buildingName: "A栋",
+    roomId: "room-1",
+    roomNo: "201",
+    floorNo: 2,
+    priority: "URGENT",
+    urgentReason: "水管爆裂急需关阀",
+    repairStatus: "SUBMITTED",
+    handlerUserId: null,
+    managerUserId: manager.userId,
+    state: "RECOMMENDED",
+    sequence: 1,
+    locked: false,
+    estimatedArrival: null,
+    estimatedFinish: null,
+    travelMinutes: 3,
+    serviceMinutes: 15,
+    windowStart: null,
+    windowEnd: null,
+    windowConfirmed: false,
+    version: 0,
+    orderVersion: 0,
+    reason: "",
+  };
+  api.getDispatchBoard.mockResolvedValue({
+    ...board,
+    me: {
+      ...manager,
+      positionBuildingId: "building-1",
+      positionBuildingName: "A栋",
+      positionFloorNo: 0,
+      positionUpdatedAt: "2026-11-18T08:00:00+08:00",
+    },
+    routes: [
+      {
+        manager,
+        tasks: [assigned],
+        travelMinutes: 3,
+        waitingMinutes: 0,
+        workloadMinutes: 18,
+      },
+    ],
+    unassigned: [
+      {
+        task: { ...assigned, orderId: "2", urgentReason: "故障门锁无法打开" },
+        reasonCode: "WORKING_TIME_EXCEEDED",
+        reason: "超出可用时段",
+        candidateCount: 1,
+      },
+    ],
+  } satisfies DispatchBoard);
+  api.getDispatchBuildings.mockResolvedValue([]);
+  const root = node("root");
+  const app = renderer.createApp(DispatchPage);
+  app.component("RouterLink", { template: "<a><slot /></a>" });
+  app.mount(root);
+  cleanup = () => app.unmount();
+
+  await vi.waitFor(() => {
+    const routeCard = find(
+      root,
+      (el) =>
+        el.tag === "article" &&
+        String(el.props.class).includes("dispatch-task"),
+    );
+    const unassigned = find(
+      root,
+      (el) => el.props.class === "dispatch-unassigned",
+    );
+    expect(routeCard).toBeDefined();
+    expect(unassigned).toBeDefined();
+    expect(text(root)).toContain("A栋 · 出入口");
+    for (const [card, reason] of [
+      [routeCard!, assigned.urgentReason!],
+      [unassigned!, "故障门锁无法打开"],
+    ] as const) {
+      const badge = find(card, (el) => el.props.class === "dispatch-urgent");
+      const note = find(
+        card,
+        (el) => el.props.class === "dispatch-urgent-reason",
+      );
+      expect(badge && text(badge).trim()).toBe("▲ 加急");
+      expect(note && text(note).trim()).toBe("加急原因：" + reason);
+    }
+    expect(String(routeCard!.props.class).split(" ")).toContain("urgent");
+  });
 });
 
 it("等待心跳响应时显示正在连接，收到响应才显示在线", async () => {

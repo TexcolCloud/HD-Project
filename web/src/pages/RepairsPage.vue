@@ -42,6 +42,7 @@ const filters = reactive({
   buildingId: String(route.query.buildingId || ""),
   status: String(route.query.status || ""),
   category: String(route.query.category || ""),
+  priority: String(route.query.priority || ""),
   startDate: String(route.query.startDate || ""),
   endDate: String(route.query.endDate || ""),
 });
@@ -177,6 +178,18 @@ function search() {
   page.value = 1;
   void load();
 }
+function reset() {
+  Object.assign(filters, {
+    q: "",
+    buildingId: "",
+    status: "",
+    category: "",
+    priority: "",
+    startDate: "",
+    endDate: "",
+  });
+  search();
+}
 function turn(p: number) {
   page.value = p;
   void load();
@@ -261,6 +274,18 @@ watch(
         </select>
       </label>
       <label>
+        紧急程度
+        <select
+          v-model="filters.priority"
+          aria-label="按紧急程度筛选"
+          @change="search"
+        >
+          <option value="">全部紧急程度</option>
+          <option value="URGENT">加急</option>
+          <option value="NORMAL">一般</option>
+        </select>
+      </label>
+      <label>
         提交开始日期
         <input
           v-model="filters.startDate"
@@ -278,23 +303,7 @@ watch(
         />
       </label>
       <button class="btn primary" :disabled="busy">查询</button>
-      <button
-        type="button"
-        class="btn"
-        @click="
-          Object.assign(filters, {
-            q: '',
-            buildingId: '',
-            status: '',
-            category: '',
-            startDate: '',
-            endDate: '',
-          });
-          search();
-        "
-      >
-        重置
-      </button>
+      <button type="button" class="btn" @click="reset">重置</button>
     </form>
     <div class="table-wrap" :aria-busy="busy" :class="{ 'is-loading': busy }">
       <table>
@@ -319,6 +328,13 @@ watch(
             <td>
               <strong class="cell-clamp" :title="r.title">{{ r.title }}</strong>
               <small class="num">{{ r.orderNo }}</small>
+              <small
+                v-if="r.priority === 'URGENT' && r.urgentReason"
+                class="urgent-note"
+                :title="r.urgentReason"
+              >
+                {{ r.urgentReason }}
+              </small>
             </td>
             <td>
               {{ r.buildingName }} {{ r.roomNo }}
@@ -326,7 +342,10 @@ watch(
             </td>
             <td>
               {{ categoryNames[r.category] }}
-              <small>{{ r.priority === "URGENT" ? "较急" : "一般" }}</small>
+              <div v-if="r.priority === 'URGENT'">
+                <span class="urgent-badge">▲ 加急</span>
+              </div>
+              <small v-else>一般</small>
             </td>
             <td><StatusBadge :status="r.status" /></td>
             <td>{{ r.handlerName || "尚未接单" }}</td>
@@ -383,6 +402,9 @@ watch(
     <p v-if="detailError" class="error-banner">{{ detailError }}</p>
     <section class="detail-section">
       <StatusBadge :status="selected.status" />
+      <span v-if="selected.priority === 'URGENT'" class="urgent-badge">
+        ▲ 加急
+      </span>
       <h3 class="detail-title">{{ selected.title }}</h3>
       <dl class="details">
         <div>
@@ -399,7 +421,11 @@ watch(
         </div>
         <div>
           <dt>紧急程度</dt>
-          <dd>{{ selected.priority === "URGENT" ? "较急" : "一般" }}</dd>
+          <dd>{{ selected.priority === "URGENT" ? "加急" : "一般" }}</dd>
+        </div>
+        <div v-if="selected.urgentReason">
+          <dt>加急原因</dt>
+          <dd>{{ selected.urgentReason }}</dd>
         </div>
         <div>
           <dt>联系电话</dt>
