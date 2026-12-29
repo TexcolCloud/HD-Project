@@ -87,7 +87,7 @@ export class VisitorController {
       }
     } catch (_) { drafts.clear("visitor"); }
   }
-  saveDraft(): void {
+  saveDraft(flushImmediately: boolean = false): void {
     if (!this.drafts || !(this.state.visitorName.trim() || this.state.visitorPhone.trim())) return;
     const draft: VisitorDraft = {
       visitorName: this.state.visitorName,
@@ -96,7 +96,7 @@ export class VisitorController {
       visitorPurpose: this.state.visitorPurpose,
       visitorRemark: this.state.visitorRemark
     };
-    try { this.drafts.save("visitor", JSON.stringify(draft)); }
+    try { this.drafts.save("visitor", JSON.stringify(draft), flushImmediately); }
     catch (error) { this.host.setError("本机草稿保存失败：" + (error as Error).message); }
   }
   discardDraft(): void {
@@ -132,7 +132,7 @@ export class VisitorController {
   private requestKey(body: Object, scope: string): string {
     const signature = JSON.stringify(body);
     if (scope === "visitor" && this.drafts) {
-      this.saveDraft();
+      this.saveDraft(true);
       return this.drafts.reserveKey(scope, signature, (): string => this.submissionKeys.reserve(scope, signature));
     }
     return this.submissionKeys.reserve(scope, signature);

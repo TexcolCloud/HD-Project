@@ -138,7 +138,7 @@ export class HygieneController {
       }
     } catch (_) { drafts.clear("hygiene"); }
   }
-  saveDraft(): void {
+  saveDraft(flushImmediately: boolean = false): void {
     if (!this.drafts || !(this.state.inspectionRoomId)) return;
     const draft: HygieneDraft = {
       inspectionRoomId: this.state.inspectionRoomId,
@@ -158,7 +158,7 @@ export class HygieneController {
       correctionReason: this.state.correctionReason,
       attachedImages: this.state.attachedImages
     };
-    try { this.drafts.save("hygiene", JSON.stringify(draft)); }
+    try { this.drafts.save("hygiene", JSON.stringify(draft), flushImmediately); }
     catch (error) { this.host.setError("本机草稿保存失败：" + (error as Error).message); }
   }
   editDraft(): void {
@@ -213,7 +213,7 @@ export class HygieneController {
   private requestKey(body: Object, scope: string): string {
     const signature = JSON.stringify(body);
     if (scope === "hygiene" && this.drafts) {
-      this.saveDraft();
+      this.saveDraft(true);
       return this.drafts.reserveKey(scope, signature, (): string => this.submissionKeys.reserve(scope, signature));
     }
     return this.submissionKeys.reserve(scope, signature);

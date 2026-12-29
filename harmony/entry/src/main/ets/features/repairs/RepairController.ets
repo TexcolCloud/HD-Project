@@ -150,7 +150,7 @@ export class RepairController {
     if (priority === "NORMAL") this.state.repairUrgentReason = "";
     this.saveDraft();
   }
-  saveDraft(): void {
+  saveDraft(flushImmediately: boolean = false): void {
     if (!this.drafts || !(this.state.repairTitle.trim() || this.state.repairDescription.trim())) return;
     const draft: RepairDraft = {
       repairTitle: this.state.repairTitle,
@@ -162,7 +162,7 @@ export class RepairController {
       contactPhone: this.state.contactPhone,
       visitDraft: this.state.visitDraft
     };
-    try { this.drafts.save("repair", JSON.stringify(draft)); }
+    try { this.drafts.save("repair", JSON.stringify(draft), flushImmediately); }
     catch (error) { this.host.setError("本机草稿保存失败：" + (error as Error).message); }
   }
   discardDraft(): void {
@@ -205,7 +205,7 @@ export class RepairController {
   private requestKey(body: Object, scope: string): string {
     const signature = JSON.stringify(body);
     if (scope === "repair" && this.drafts) {
-      this.saveDraft();
+      this.saveDraft(true);
       return this.drafts.reserveKey(scope, signature, (): string => this.submissionKeys.reserve(scope, signature));
     }
     return this.submissionKeys.reserve(scope, signature);

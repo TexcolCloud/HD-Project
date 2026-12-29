@@ -1,7 +1,7 @@
 // Application-private preferences only; tokens, passwords and image bytes are never drafts.
 export interface DraftStorage {
   get: (key: string) => string;
-  put: (key: string, value: string) => void;
+  put: (key: string, value: string, flushImmediately: boolean) => void;
   remove: (key: string) => void;
 }
 
@@ -27,10 +27,10 @@ export class LocalDrafts {
     this.now = now;
   }
 
-  save(kind: string, payload: string): void {
+  save(kind: string, payload: string, flushImmediately: boolean = true): void {
     if (payload.length > 16000) throw new Error('草稿内容过长，请精简后保存');
     const envelope: DraftEnvelope = { savedAt: this.now(), payload: payload };
-    this.storage.put(this.prefix + kind, JSON.stringify(envelope));
+    this.storage.put(this.prefix + kind, JSON.stringify(envelope), flushImmediately);
   }
 
   read(kind: string): string {
@@ -70,7 +70,7 @@ export class LocalDrafts {
       throw new Error('上次提交结果尚未确认，请先核对服务记录，再清除草稿修改内容');
     }
     const pending: PendingSubmission = { savedAt: this.now(), signature: signature, key: create() };
-    this.storage.put(location, JSON.stringify(pending));
+    this.storage.put(location, JSON.stringify(pending), true);
     return pending.key;
   }
 
