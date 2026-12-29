@@ -163,17 +163,27 @@ struct Index {
   @State hygieneState: HygieneState = this.hygiene.state;
   @State homeState: HomeState = this.home.state;
   private saveDrafts(): void {
-    if (this.page === "repair-create") this.repairs.saveDraft();
-    if (this.page === "visitor-create") this.visitors.saveDraft();
-    if (this.page === "hygiene-create") this.hygiene.saveDraft();
+    if (this.page === "repair-create") this.repairs.saveDraft(true);
+    if (this.page === "visitor-create") this.visitors.saveDraft(true);
+    if (this.page === "hygiene-create") this.hygiene.saveDraft(true);
   }
   private bindDrafts(): void {
     if (!this.user) return;
     try {
       const prefs = preferences.getPreferencesSync(this.getUIContext().getHostContext() as common.UIAbilityContext, {name: "dormlink-private-drafts"});
+      const session = Api.token;
       const storage: DraftStorage = {
         get: (key: string): string => prefs.getSync(key, "") as string,
-        put: (key: string, value: string): void => { prefs.putSync(key, value); prefs.flushSync(); },
+        put: (key: string, value: string, flushImmediately: boolean): void => {
+          prefs.putSync(key, value);
+          if (flushImmediately) {
+            prefs.flushSync();
+            return;
+          }
+          prefs.flush().catch((error: Error): void => {
+            if (Api.token === session) this.error = "本机草稿保存失败：" + error.message;
+          });
+        },
         remove: (key: string): void => { prefs.deleteSync(key); prefs.flushSync(); }
       };
       const drafts = new LocalDrafts(storage, Api.base, this.user.id);
